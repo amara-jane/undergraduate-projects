@@ -1,0 +1,199 @@
+---
+title: "DS202A - January Summative"
+author: <83751>
+output: html
+self-contained: true
+---
+
+# Question 1 - The Simple One
+
+------------------------------------------------------------------------
+
+**Title**: Number of debate sections per day in the UK House of Commons for the year 2023
+
+**Subtitle**: Annotated with periods of closure and key dates
+
+# Question 2 - The Challenge Begins
+
+------------------------------------------------------------------------
+
+First, I will load the data as I find it easier to explore large datasets in R studio.
+
+```{r message = FALSE, warning = FALSE}
+#| code-fold: true
+library(readr)
+
+data <- read_csv("C:/Users/User/Documents/DS202/pmq-2023.csv")
+```
+
+The dataset contains many interesting variables, however, they are not so useful in terms of analysing the structure of PMQs. Figure 2 gives us an insight into the structure because it visually demonstrates this, allowing us to make comparisons between the areas (number of words spoken) and parties/positions (colours). This demonstrates the need for relative variables in the dataset, e.g. what party member spoke previously?
+
+When considering the structure of PMQs, I think it is important to assess the order of speakers with respect to their party and position. Therefore, I would use lagged variables for speaker_main_position and speaker_party to create new columns containing the main position and the party, respectively, of all pairs of subsequent speakers. When considering these variables, I am interested in the order in which questions are asked by different parties/positions. But since the Prime Minister makes roughly every other speech, I would need to use double-lagged variables in order to learn about this (i.e. to 'skip' the PMs speeches). I would also find it interesting to look at the most typical subsequent pairs for these two factors combined. So, I will create a columns called "party_position", containing the party and position of the speakers, and "order_pairs_party_position", containing the party and position of pairs of subsequent speakers. Before using any lagged variables, it is essential to use group_by(debate_date) to prevent leakage of any data between debates.
+
+```{r message = FALSE, warning = FALSE}
+#| code-fold: true
+library(dplyr)
+
+df <- data %>% 
+  group_by(debate_date) %>% 
+  mutate(order_pairs_position = paste(lag(speaker_main_position), speaker_main_position, sep = ", "),
+                    order_pairs_party = paste(lag(speaker_party), speaker_party, sep = ", "),
+                    order_pairs_position_2 = paste(lag(speaker_main_position, 2), speaker_main_position, sep = ", "),
+                    order_pairs_party_2 = paste(lag(speaker_party, 2), speaker_party, sep = ", "))
+
+df <- df %>%
+  group_by(debate_date) %>%
+  mutate(party_position = paste(speaker_party, speaker_main_position, sep = ", "))
+
+df <- df %>%
+  group_by(debate_date) %>%
+  mutate(order_pairs_party_position = paste(lag(party_position), party_position, sep = " ,"),
+                    order_pairs_party_position_2 = paste(lag(party_position, 2), party_position, sep = ", "))
+
+```
+
+Another structural aspect of the PMQs is the length of speeches. As shown visually in Figure 2, the 'length' of speeches is best represented by the number of words in the speech, as this is what we have available to us (in the form of raw text) in the dataset from the House of Commons.
+
+```{r message = FALSE, warning = FALSE}
+#| code-fold: true
+library(stringr)
+
+df <- df %>%
+  mutate(word_count = str_count(speech_raw_text, "\\w+"))
+```
+
+Similarly to before, I am interested in the length of speeches relative to those before/after, so I will use more lagged variables here. However, since pretty much every speech contains a different number of words, creating these variables will not help in terms of finding the most typical structures. It would be much wiser to categorise the speeches into different length classes (dummy variables).
+
+```{r message = FALSE, warning = FALSE}
+#| code-fold: true
+
+# df %>% summarise(max_value = max(word_count)) -this was simply to find out how to structure the classes
+
+df <- df %>%
+  group_by(debate_date) %>%
+  mutate(word_count_class = case_when(
+    word_count < 50 ~ "<50",
+    word_count >= 50 & word_count < 100 ~ "50-100",
+    word_count >= 100 & word_count < 150 ~ "100-150",
+    word_count >= 150 & word_count < 200 ~ "150-200",
+    word_count >= 200 ~ "200+"
+  ))
+
+df <- df %>% 
+  group_by(debate_date) %>%
+  mutate(order_pairs_word_count_class_2 = paste(lag(word_count_class, 2), word_count_class, sep = " ,"))
+
+```
+
+As mentioned above, the majority of the pairs I have assembled are double Prime Minister. Whilst this highlights a very key structural aspect of PMQs, this is something that we can already see by looking at Figure 2, or simply watching these sessions on TV. This insight does not provide us with any new information and, given the overwhelming majority of these pairs, the clustering algorithm may not pick up on more nuanced trends in the structure of the PMQs. Therefore, I will create a new dataframe by removing the rows where the column order_pairs_position_2 = "The Prime Minister, The Prime Minister".
+
+Finally, I would narrow the dataframe down to only the variables that would provide an insight into the structure, which include order_pairs_party_2, order_pairs_position_2, order_pairs_party_position_2 and order_pairs_word_count_class_2.
+
+```{r message = FALSE, warning = FALSE}
+#| code-fold: true
+df_no_pm <- df %>% 
+  ungroup() %>%
+  filter(order_pairs_position_2 != "The Prime Minister, The Prime Minister") %>%
+  select(order_pairs_party_2, order_pairs_position_2, order_pairs_party_position_2, order_pairs_word_count_class_2)
+```
+
+This is what the final dataframe looks like:
+
+```{r message = FALSE, warning = FALSE}
+#| code-fold: true
+df_no_pm %>% head(5) %>% knitr::kable()
+```
+
+# Question 3 - Reverse engineering
+
+------------------------------------------------------------------------
+
+The data scientist most likely was interested in the comparison between the words used by Rishi Sunak as opposed to Keir Starmer. For example, *Which words/phrases are most significantly associated with Rishi Sunak, compared with Keir Starmer?*
+
+They may have been interested in which words or phrases seem to distinuish the two politicians in parliamentary debates, given that, as leaders of opposing parties, as this could give an insight into each politician's approach to parliamentary debates. In addition, they may have been interested in the degree to which these words/phrases vary between the two.
+
+# Question 4 - We're always making decisions
+
+------------------------------------------------------------------------
+
+| Decision | Comments | Drawbacks |
+|----|----|----|
+| Converting the speech_order column into integers. | This ensures that subsequent functions of speech_order treat it as an integer (rather than numeric, as it currently is). | No apparent drawbacks. |
+| Excluding url and speaker_position from the text corpus. | These fields are not relevant for the text analysis. The url doesn't tell us anything about the words/phrases associated with the politicians. | Speaker position could be deemed as relevant, however it is not necessary to keep both speaker_position and speaker_main_position - the data scientist chose to remove speaker_position. This is sensible because the extra detail provided by speaker_position does not add much value to the analysis. |
+| Using speech_raw_text as the text field. | This is an obvious decision as this is the main text the data scientist is interested in analysing. | No apparent drawbacks. |
+| Creates documents based on debate_id and speech_order and names them accordingly. | This creates a unique identifier for each document. Since multiple speeches share the same debate_id, and speeches from different debates may share the same speech_order, it is necessary to combine these variables for uniqueness. | No apparent drawbacks. |
+| Tokenizes the corpus, removing punctuation, numbers, and symbols. | This simplifies the corpus and removes all tokens that do not offer the potential for significant insights (e.g. we are not interested in whether commas are associated with either politician). | A possible drawback of this could be if numbers have been significant at any stage in 2023 (e.g. dates). But this is very unlikely, so I believe the data scientist was sensible in removing these. |
+| Removes specific patterns (tokens) from the text: "right", "hon", "friend", "learned", "gentleman", "lady", "prime", "minister" and "minister's". | They have decided to remove these specific words from the corpus. | This would only lead to drawbacks if these words proved to be significant. However, I would assume that the data scientist carried out some initial exploratory analysis and found that these words are not important. |
+| Removes patterns and English stopwords specified by Quanteda. | Again, this simplifies the corpus and removes words such as "the" which add no real value to the data. | The risk with removing stopwords is that a word which is usually of low importance is actually relevant in the context of the analysis. In this scenario of debates in the House of Commons, I highly doubt that any stopwords will be of increased significance. Therefore I think this is another sensible decision. |
+| Generates n-grams (both unigrams and bigrams) from the tokens. | The data scientists decides to include both unigrams and bigrams in the analysis. This is a good decision in my opinion as the bigrams capture the contextual relationships between words. | No drawbacks of what the data scientist *has* done, however stopping at bigrams could be a drawback if there is value to be added by including trigrams, for instance. But generally, and for the sake of simplicity, bigrams should be sufficient. |
+| Creates a document-feature matrix (DFM) from the tokenized text and trims it by removing terms with low frequency. | Deciding to remove words with low frequency is a sensible decision, since the end result that the data scientist is interested in is the most significant words. | No apparent drawbacks. |
+| Subsets the DFM to include only rows where 'speaker_main_position' is either "Leader of HM Official Opposition" or "The Prime Minister". | The data scientist decides to do this because they are only interested in the comparison between Rishi Sunak (The Prime Minister) and Keir Starmer (Leader of HM Official Opposition). | No apparent drawbacks. |
+| Groups by the 'speaker_name' document variable. | Simply groups the datapoints in the DFM into according to either Rishi Sunak or Keir Starmer. | No apparent drawbacks. |
+| Calculates keyness statistics with Rishi Sunak as the target. | The data scientist decides to use Rishi Sunak as the target rather than Keir Starmer. | There are no drawbacks here because the data scientist could have chosen either politician as the target and the results would be essentially the same. The only difference would be the direction of interpretation. In other words, the positive x-axis would represent words associated with Starmer, rather than Sunak. |
+| Displaying the top 20 words/phrases. | The data scientist decides that this is the number of tokens they require to draw a useful insight. | Potential drawback of including too few tokens is that the data scientist misses out on a valuable insight. However, this is a trade-off against simplicity and interpretability. It is up to them to decide what is optimal. |
+
+# Question 5 - Testing an unconventional Modelling Strategy
+
+------------------------------------------------------------------------
+
+The warning message indicates that the logistic regression model was predicting values very close to 0 and 1. This is unconventional as, usually, logistic regression produces a range of probabilities between 0 and 1, and fewer at the extremes of this spectrum.
+
+Hand selecting the top 10 tokens with the highest/lowest chi2 scores is also unconventional, as opposed to automated feature selection performed by an algorithm. In this case, the data scientist may have done this because they had a specific goal in mind to predict the classifications (Sunak or Starmer) of those specific tokens which are at the extremes of keyness in relation to Rishi Sunak. This explains the warning message; the algorithm predicts probabilities close to 0 and 1 because the data scientists chose to focus on extremes.
+
+The ROC scores help us to assess the effectiveness of the model. The two ROC scores given are complements of each other, since they related to opposite classes. The ROC score of 0.897 suggests that the model's predictions are much better than a 'random guess' would be.
+
+From the confusion matrix in Figure 4, we can tell that the model is very effective in classifying words as both Keir Starmer and Riski Sunak. When the model predicts Keir Starmer, it is correct 91% of the time and when it predicts Rishi Sunak, it is correct 90% of the time. However, there appears to be a bias towards predicting Riski Sunak, as when the truth is Keir Starmer, the model predicts this only 52% of the time and when the truth is Riski Sunak, the model predicts this 99% of the time.
+
+However, this is not sufficient information to assess the effectiveness of the classification model, since the data was not split into training and testing data. This means that we can't assess the model's success in predicting the classification of unseen words that it was not trained on. This may also explain the warning message about predicting probabilities close to 0 and 1.
+
+# Question 6 - Exploring Uncharted Territory
+
+------------------------------------------------------------------------
+
+I would say that this is a more robust test than the one in Q5. This is because it incorporates multiple machine learning techniques:
+
+-   logistic regression
+
+-   support vector machine algorithm
+
+-   decision trees
+
+-   random forests
+
+This provides a more comprehensive assessment of the effectiveness of the model.
+
+In addition, the data scientist has now used training and testing datasets which provides a much more robust test to the models, since we can now see how they perform on unseen data which they were not trained on.
+
+The best performing model is Fold1 of the support vector machine algorithm, with an ROC score on the test data of 0.9179975. This suggests that the data scientist's original logistic regression model was not the best.
+
+------------------------------------------------------------------------
+
+# Lastly
+
+**A**: I am going to the Disney100 Exhibition with my sister!
+
+------------------------------------------------------------------------
+
+# References
+
+Course materials
+
+James, G. (2021) [An Introduction to Statistical Learning with Applications in R](https://read.kortext.com/reader/pdf/962762/141)
+
+Quanteda [Quantitative Analysis of Textual Data](https://quanteda.io/)
+
+Quarto [Markdown Basics](https://quarto.org/docs/authoring/markdown-basics.html)
+
+Stringr [Count number of matches](https://stringr.tidyverse.org/reference/str_count.html#value)
+
+## ChatGPT
+
+-   I used ChatGPT in Q2 to help me find the number of words in speech_raw_text. It pointed me in the direction of the Stringr library.
+
+-   I also used it to explain error messages from my code, and to explain some of the stages in the code we were given in Q3.
+
+------------------------------------------------------------------------
+
+# Notes
+
+I ran all of the code in another file so that I could look at dataframes such as tstat1. However, it was unnecessary to include it in my answers, since it is all included in the question, and the unnecessary plots were distracting and cluttering the report.
