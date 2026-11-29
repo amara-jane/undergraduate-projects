@@ -1,0 +1,379 @@
+---
+title: "GV330: Formative Assignment"
+date:  "`r format(Sys.time(), '%a/%d/%b')`"
+author: "202216621"
+always_allow_html: true
+output: 
+  bookdown::pdf_document2:
+    toc: false
+---
+
+```{r setup, include = FALSE}
+# this chunk contains code that sets global options for the entire .Rmd. 
+# we use include=FALSE to suppress it from the top of the document, but it will still appear in the appendix. 
+knitr::opts_chunk$set(echo=FALSE, warning=FALSE, message=FALSE, linewidth=60)
+
+# loading libraries
+library(readr)
+library(tidyverse) # for data visualisation
+library(dplyr) # for data manipulation
+library(fastLink)
+library(stringr)
+library(jtools)
+library(gridExtra)
+library(lattice)
+library(interactions)
+library(benford.analysis) # for using Benford's law tests (first digit analysis)
+library(stargazer) # for formating regression outputs into LaTeX or HTML
+
+# and any other options in R:
+options(scipen=999)
+
+# loading the data
+setwd("C:/Users/User/Documents/GV330/gv330_2425/formative-replication-Brampton3/dataverse_files")
+tax <- read_csv("data/clean_data.csv")
+```
+
+# GV330 Formative Assignment
+
+## Part 1
+
+The main research question asks whether public data released by authoritarian regimes is likely to have been manipulated, and how this affects both the direct political competition and control and inferences made by researchers in other landscapes.
+
+The main research claims are as follows:
+
+1.  There is evidence of targeted manipulation in public data released by authoritarian regimes, with suggestions that this may be in order to undermine opposition parties while maintaining an appearance of transparency.
+
+2.  Data manipulation can significantly affect political and economic research outcomes, particularly studies on local governance and state capacity.
+
+These claims are primarily descriptive. The authors describe patterns of data manipulation and its effects but do not make strong causal claims about the reasons behind it. 
+
+The data used are local tax collection data from Tanzania for the 2016/2017 fiscal year. The authors compare internal data with that released online through the Local Government Revenue Collection Dashboard, an open data portal established in 2017 and hosted on the website of the President’s Office for Local Government and Regional Administration (TAMISEMI). These data are published by presidential appointees in TAMISEMI who are directly accountable to the president, so manipulation is feasible.
+
+The main dependent variable is total tax revenue in both internal and public data. This is logged to create a transformed dependent variable for the purposes of regression analysis. This is an operationalised variable intended to capture the level of manipulation by Tanzania’s ruling party, CCM. The main independent variable is whether political control of the local government lies with CCM or with the opposition.
+
+The primary statistical method used to measure the level of manipulation in the data is digit analysis using Benford’s Law. The authors then use regression analysis to investigate the effect of LGA partisanship on local revenue collection.
+
+The main findings are that data manipulation is more likely to occur in local governments held by the opposition. CCM control of a local government significantly reduces the difference between publicly released and internal figures. Furthermore, this effect is larger in opposition strongholds where the opposition share of councilors is higher.
+
+In terms of robustness checks, the authors check whether opposition control predicts significant under-reporting of performance (defined as cases where the disparity between public and internal is greater than a standard deviation of all the differences. In addition, the reliability of the tax data was corroborated through interviews with bureaucrats and politicians in several regions. They also used both first and last-digit tests to confirm statistical irregularities and performed subgroup analyses to verify that manipulation is stronger in opposition strongholds.
+
+## Part 2
+
+There are a few ways that this paper could be improved or extended. Firstly, expanding the scope of the data used might strengthen the analysis and enable more conclusive findings. One limitation of the study is its reliance on a single-country case study (Tanzania) and one fiscal year (2016/2017). While the findings are compelling, extending the analysis to multiple years or other authoritarian regimes could make the conclusions more robust. Specifically, the authors could:
+
+-   Incorporate additional years of tax data to determine if manipulation trends persist over time or vary with election cycles.
+
+-   Compare Tanzania with other authoritarian or hybrid regimes that have implemented open data policies (e.g., Ethiopia, Russia, China). This would allow the study to generalise beyond Tanzania and test whether strategic and/or targeted data manipulation is a broader phenomenon.
+
+-   The authors could even extend their research to non-authoritarian countries to explore whether data manipulation is uniquely an authoritarian tactic or a more general strategy used by incumbents to maintain power.
+
+Additionally, the authors could include other government datasets (e.g., public expenditure records, voting results) to see whether discrepancies exist across different sectors, further strengthening their claims.
+
+Secondly, alternative statistical approaches for detecting data manipulation could be used. The paper relies on Benford’s Law and last-digit tests, which are useful for detecting anomalies but, as acknowledged by the authors, are not foolproof. To strengthen the methodological rigor, the authors could:
+
+-   Use machine learning anomaly detection (e.g., random forests or neural networks trained on genuine vs. manipulated datasets) to identify irregularities more systematically.
+
+-   Implement synthetic control methods to estimate what tax revenues ‘should have been’ in opposition-controlled areas based on similar government-controlled districts.
+
+These additional techniques could help confirm manipulation patterns more conclusively.
+
+Thirdly, the authors collect more direct evidence of government intent and alternative explanations. While the paper shows strong statistical evidence of manipulation, it would benefit from direct qualitative evidence confirming the government’s intent. The authors could:
+
+-   Conduct interviews with whistleblowers or former government officials to try and confirm whether data manipulation is a deliberate strategy.
+
+-   Compare manipulation patterns before and after elections to see if discrepancies align with potential political incentives.
+
+Finally, I would suggest that the paper address potential alternative explanations for the difference in data more explicitly. For instance, could discrepancies arise from bureaucratic inefficiencies, differing data collection methods, or clerical errors rather than deliberate manipulation? Addressing these concerns would strengthen the paper’s causal claims.
+
+## Part 3
+
+The replication materials could be improved by making it more interpretable to those who don’t understand the process previously. This involves adding comments throughout the code to make clear what is happening at each step. I have added many comments to improve the interpretability and explain steps better. 
+
+Also, some of the variable names are very uninformative. I have updated them where necessary to better reflect what they represent so it makes more sense to an outsider who doesn’t understand R. Here are the changes I made to variable names:
+
+-   reg_h became reg_log_tax_tamisemi 
+
+-   reg_h\_ became reg_log_tax_open
+
+-   reg_i became reg_log_tax_tamisemi_con 
+
+-   reg_i\_ became reg_log_tax_open_con
+
+-   reg_j became reg_log_tax_tamisemi_pc
+
+-   reg_j\_ became reg_log_tax_open_pc
+
+-   reg_l became reg_log_tax_tamisemi_pc_opp
+
+-   reg_l\_ became reg_log_tax_open_pc_opp
+
+\clearpage
+
+# Code appendix
+
+```{r improved code, ref.label = knitr::all_labels(), echo=TRUE, eval=FALSE}
+col <- c("0" = "#bdbdbd", "1" = "#636363") # setting colours 
+tax$district <- factor(tax$district, levels = tax$district[order(-tax$diff)]) # converting the variable district into an ordered factor according to diff
+tax$diff_bil <- tax$diff / 1000000000 # converting diff into billions
+tax__ <- tax[tax$district != "Kinondoni MC", ] # filtering out the Kinondoni MC district
+
+#Figure A1: bar plot that visualizes the difference in total taxes collected across districts, measured in billion Tanzanian Shillings (TZS).
+
+diff_plot_full <- ggplot(tax, aes(x = district, y = diff_bil, fill = as.factor(tax$CCMcontrol))) + geom_bar(width = 1, stat = "identity") + 
+  labs(x = "", y = "Difference in Total Taxes (billion TZS)") + theme_bw() +
+   theme(panel.border = element_blank(), panel.grid.major = element_blank(),
+         panel.grid.minor = element_blank(), 
+         legend.position = c(0.1,0.1)) +  
+  theme(axis.text.x=element_blank(), axis.ticks.x=element_blank()) + 
+  scale_fill_manual(values = col, name="LGA Control", labels=c("Opposition", "Incumbent")) 
+
+# Figure 1: same as Figure A1, but Kinondoni MC is excluded.
+
+diff_plot_ex_KMC <- ggplot(tax__, aes(x = district, y = diff_bil, fill = as.factor(tax__$CCMcontrol))) + geom_bar(width = 1, stat = "identity") + 
+  labs(x = "", y = "Difference in Total Taxes (billion TZS)") + theme_bw() +
+  theme(panel.border = element_blank(), panel.grid.major = element_blank(),
+        panel.grid.minor = element_blank(), 
+        legend.position = c(0.1,0.1)) +  
+  theme(axis.text.x=element_blank(), axis.ticks.x=element_blank()) +
+  scale_fill_manual(values = col, name="LGA Control", labels=c("Opposition", "Incumbent")) 
+
+# regression comparison 
+
+tax$type <- factor(tax$type) # converts type into a factor variable
+
+#Table A4: table of regression analysis of tax
+
+reg_log_tax_tamisemi <- lm(log(tax_tamisemi) ~ Region + Total2016 + type, data = tax)
+reg_log_tax_open <- lm(log(tax_open) ~ Region + Total2016 + type, data = tax)
+
+reg_log_tax_tamisemi_con <- lm(log(tax_tamisemi) ~ CCMcontrol + Total2016 + type + as.factor(Region), data = tax)
+reg_log_tax_open_con <- lm(log(tax_open) ~ CCMcontrol + Total2016 + type + as.factor(Region), data = tax)
+
+# formatting regression results into a table
+stargazer(reg_log_tax_tamisemi, reg_log_tax_tamisemi_con, reg_log_tax_open, reg_log_tax_open_con, keep = c("type"), add.lines = list(c("Region fixed effects", "Y", "Y", "Y", "Y"), c("LGA majority controls", "N", "Y", "N", "Y")), 
+          covariate.labels = c("Rural council", "Municipal council", "Town council")) 
+
+
+# Table 2: table of regression analysis of per capita tax revenue
+
+reg_log_tax_tamisemi_pc <- lm(log(tax_tamisemi_pc) ~ CCMcontrol + Total2016 + type + as.factor(Region), data = tax)
+reg_log_tax_open_pc <- lm(log(tax_open_pc) ~ CCMcontrol + Total2016 + type + as.factor(Region), data = tax)
+
+reg_log_tax_tamisemi_pc_opp <- lm(log(tax_tamisemi_pc) ~ opp_share + Total2016 + type + as.factor(Region), data = tax)
+reg_log_tax_open_pc_opp <- lm(log(tax_open_pc) ~ opp_share + Total2016 + type + as.factor(Region), data = tax)
+
+# formatting regression results into a html file
+stargazer(reg_log_tax_tamisemi_pc, reg_log_tax_tamisemi_pc_opp, reg_log_tax_open_pc, reg_log_tax_open_pc_opp, keep = c("CCMcontrol", "opp_share"), covariate.labels = c("CCM majority", "Share of opp councilors"), 
+          dep.var.labels = c("log(Per Capita Tax) - internal", "log(Per Capita Tax) - public"), out = ".html")
+
+
+#  Tables A1 and A2 
+
+# creating new dummy variables
+tax$negdiff_pc <- ifelse(tax$diff_pc < 0, -1, 1) # this indicates whether the diff_pc is negative or not (takes value of 1 when negative, 0 otherwise)
+tax$logdiff_pc <- ifelse(tax$diff_pc == 0, 0.01, tax$diff_pc) # if diff_pc equals 0, this variable takes a value of 0.01, if not zero then the value is unchanged
+tax$logdiff_pc <- abs(tax$logdiff_pc) # this converts all values of logdiff to positive by taking their absolute values to ensure that logarithms can be applied
+tax$logdiff_pc <- log(tax$logdiff_pc) # takes logs of now positive values
+tax$logdiff_pc <- tax$logdiff_pc * tax$negdiff_pc # multiply logdiff_pc values by the previously created negdiff_pc to retain the original sign
+
+
+
+
+reg_per_1 <- lm(diff_pc ~ opp_share  + type + Total2016 , data = tax)
+reg_per_2 <- lm(diff_pc ~ CCMcontrol  + type + Total2016, data = tax)
+
+reg_per_5 <- lm(logdiff_pc ~ opp_share  + type + Total2016 , data = tax)
+reg_per_6 <- lm(logdiff_pc ~ CCMcontrol  + type + Total2016, data = tax)
+
+
+stargazer(reg_per_1, reg_per_2, keep = c("CCMcontrol", "opp_share") , covariate.labels = c("Share of opp councilors", "CCM majority"), 
+          dep.var.labels = c("Per Capita Difference"), out = ".html")
+
+
+stargazer(reg_per_5, reg_per_6, keep = c("CCMcontrol", "opp_share") , covariate.labels = c("Share of opp councilors", "CCM majority"), 
+          dep.var.labels = c("Log(Per Capita Difference"), out = ".html")
+
+
+#Table A3
+
+sd_diff <- sd(tax$diff)
+sd_diff_pc <- sd(tax$diff_pc)
+
+tax$neg_misreport <- ifelse(tax$diff < -sd_diff, 1, 0 )
+tax$pos_misreport <- ifelse(tax$diff > sd_diff, 1, 0 )
+
+tax$neg_misreport_pc <- ifelse(tax$diff_pc < -sd_diff_pc, 1, 0 )
+tax$pos_misreport_pc <- ifelse(tax$diff_pc > sd_diff_pc, 1, 0 ) # no positive misreports greater than a standard deviation 
+
+mis_reg_3 <- glm(neg_misreport_pc ~ opp_share + Total2016 ,  data = tax,  family = "binomial")
+mis_reg_4 <- glm(neg_misreport_pc ~ CCMcontrol + Total2016, data = tax,  family = "binomial")
+mis_reg_7 <- glm(neg_misreport_pc ~ opp_share,  data = tax,  family = "binomial")
+mis_reg_8 <- glm(neg_misreport_pc ~ CCMcontrol, data = tax,  family = "binomial")
+
+
+stargazer(mis_reg_7, mis_reg_8, mis_reg_3, mis_reg_4, 
+          keep = c("CCMcontrol", "opp_share"), covariate.labels = c( "Share of opp councilors", "CCM majority"), 
+          dep.var.labels = c("Significant per capita underestimates"), 
+          add.lines = list(c("Controls", "N", "N", "Y", "Y")), out = ".html")
+
+
+# Table 3 
+
+pri_qual <- read.csv("data/primary_qual_clean.csv")
+tax_ <- left_join(tax, pri_qual, by = "district")
+
+tax_$tax_tamisemi_pc_th <- tax_$tax_tamisemi_pc/1000
+tax_$tax_open_pc_th <- tax_$tax_open_pc/1000
+
+
+qual_reg_1 <- lm(marks ~ tax_tamisemi_pc_th + type + Region + Total2016   + yrs_ed  + CCMcontrol, data = tax_)
+qual_reg_2 <- lm(marks ~ tax_open_pc_th + type + Region + Total2016 +  yrs_ed  + CCMcontrol, data = tax_)
+qual_reg_3 <- lm(pass_rate ~ tax_tamisemi_pc_th + type + Region + Total2016 + yrs_ed  + CCMcontrol, data = tax_)
+qual_reg_4 <- lm(pass_rate ~ tax_open_pc_th + type + Region + Total2016 +  yrs_ed  + CCMcontrol, data = tax_)
+
+stargazer(qual_reg_1, qual_reg_2, qual_reg_3, qual_reg_4, keep = c("tax_tamisemi_pc", "tax_open_pc"), dep.var.labels = c("Test scores", "Pass rate"), 
+          covariate.labels = c("Per capita tax (internal)", "Per capita tax (public)"), digits = 4, out = ".html")
+
+
+# Figure A2  
+
+ben1 <- benford(tax$tax_open, number.of.digits = 1, discrete = TRUE, sign = "positive", 
+        round = 3)
+ben2 <- benford(tax$tax_tamisemi, number.of.digits = 1, discrete = TRUE, sign = "positive", 
+                round = 3)
+
+ben.plot1 <- plot(ben1, except = c("mantissa", "chi squared", "summation",
+                                   "abs diff", "ex summation"))
+ben.plot2 <- plot(ben2, except = c("mantissa", "chi squared","summation",
+                                   "abs diff", "ex summation"))
+
+
+#Figure A3
+
+## Berber Scacco functions 
+
+get.digits <- function(v, pos="last") {
+  # Function to extract numerals from elements in a vector.
+  # Args:
+  #   v: Vector with elements from which numerals are to be extracted.
+  #   pos: Position of the numeral to be extracted from each vector element.
+  #     Set to "last" (the default) to get the last numeral, "penult" to
+  #     extract the second-to-last digit, or a numeric value.
+  # Returns:
+  #   A vector containing the numerals to be retrieved.
+  if(!pos %in% c("last", "penult") & !is.numeric(pos)) stop("Invalid position")
+  s <- strsplit(as.character(v), c())
+  if(pos == "last") out <- sapply(s, function(y) y[length(y)])
+  if(pos == "penult") out <- sapply(s, function(y) ifelse(length(y) < 2, NA, y[length(y) - 1]))
+  if(is.numeric(pos)) out <- sapply(s, function(y) y[pos])
+  return(out)
+}
+
+digit.test <- function(v, id=NULL) {
+  # Function to obtain frequencies and test statistics for last digits and digit pairs.
+  # Args:
+  #   v: Vector with elements to be analyzed (e.g. polling station vote counts).
+  #   id: Strata within which vector elements are grouped (e.g. precincts containing
+  #       polling stations). By default, elements are not grouped in strata.
+  # Returns:
+  #   A list with the elements listed below. Elements with prefix "all." are generated only
+  #   if strata are specified and there is more than one stratum.
+  #     count: A matrix containing last-digit frequencies, with one row for each stratum.
+  #     prop: A matrix containing last-digit proportions, with one row for each stratum.
+  #     chi: A vector containing the values of chi-square tests for deviations in last-digit
+  #       frequencies, with one element for each stratum.
+  #     pval: A vector containing the corresponding p-values.
+  #     n: A vector containing the number of observations within each stratum.
+  #     id: A vector containing stratum identifiers.
+  #     distance: A matrix containing frequencies of the possible distances between last and
+  #       penultimate digits, with one row for each stratum.
+  #     distance.prop: A matrix containing the corresponding proportions.
+  #     distance.chi: A vector with values of chi-square tests for deviations in the frequencies
+  #       of distances in digit pairs, with one value per stratum.
+  #     distance.pval: A vector containing the corresponding p-values.
+  #     all.count: A vector with last-digit frequencies across all strata.
+  #     all.prop: A vector with the corresponding proportions.
+  #     all.n: The number of observations across all strata, a scalar.
+  #     all.chi: Value of a chi-square test for deviations in last-digit frequencies, a scalar.
+  #     all.pval: The corresponding p-value.
+  #     all.distance: A vector with the frequencies of distances between last and penultimate
+  #       digits across all strata.
+  #     all.distance.prop: A vector containing the corresponding proportions.
+  #     all.distance.chi: Value of a chi-square test for deviations in digit-pair distances,
+  #       a scalar.
+  #     all.distance.pval: The corresponding p-value.
+  if(!is.vector(v) | (!is.vector(id) & !is.null(id))) stop("Inputs must be vectors")
+  if(!identical(length(v), length(id)) & !is.null(id)) stop("Input vectors vary in length")
+  if(is.null(id)) id <- rep(1, length(v))
+  id.uni <- unique(id)
+  count <- matrix(ncol=10, nrow=length(id.uni), dimnames=list(NULL, c(0:9)))
+  distance <- matrix(ncol=6, nrow=length(id.uni), dimnames=list(NULL, c(0:5)))
+  id.out <- c()
+  for(i in 1:length(id.uni)){
+    # Last-digit frequencies
+    last <- get.digits(v[id == id.uni[i]], pos="last")
+    freq.last <- table(as.numeric(last))
+    count[i, dimnames(freq.last)[[1]]] <- freq.last
+    if(sum(is.na(count[i, ])) < 10) count[i, is.na(count[i, ])] <- 0
+    # Distance between last and penultimate digits
+    penult <- get.digits(v[id == id.uni[i]], pos="penult")
+    tolast <- abs(as.numeric(last) - as.numeric(penult))
+    tolast[tolast > 5 & !is.na(tolast)] <- 10 - tolast[tolast > 5 & !is.na(tolast)]
+    tolast <- table(tolast)
+    distance[i, dimnames(tolast)[[1]]] <- tolast
+    if(sum(is.na(distance[i, ])) < 6) distance[i, is.na(distance[i, ])] <- 0
+    id.out <- c(id.out, id.uni[i])
+  }
+  # Compute proportions and test statistics
+  prop <- t(apply(count, 1, function(x) x / sum(x)))
+  n <- apply(count, 1, function(x) sum(x))
+  chi <- apply(count, 1, function(x) sum((x - .1 * sum(x))^2 / (.1 * sum(x))))
+  pval <- 1 - pchisq(chi, 9)
+  distance.prop <- t(apply(distance, 1, function(x) x / sum(x)))
+  expect <- c(.1, .2, .2, .2, .2, .1)
+  distance.chi <- apply(distance, 1, function(x) sum((x - expect * sum(x))^2 / (expect * sum(x))))
+  distance.pval <- 1 - pchisq(distance.chi, 5)
+  # If there are multiple strata, compute proportions and test statistics across all of them
+  if(length(id.uni) > 1) {
+    all.count <- apply(count, 2, sum)
+    all.prop <- all.count / sum(n)
+    all.n <- sum(all.count)
+    all.chi <- sum((all.count - .1 * all.n)^2 / (.1 * all.n))
+    all.pval <- 1 - pchisq(all.chi, 9)
+    all.distance <- apply(distance, 2, sum)
+    all.distance.prop <- all.distance / sum(n)
+    all.distance.chi <- sum((all.distance - expect * all.n)^2 / (expect * all.n))
+    all.distance.pval <- 1 - pchisq(all.distance.chi, 5)
+    out <- list(count=count, prop=prop, chi=chi, pval=pval, n=n, id=id.out,
+                distance=distance, distance.prop=distance.prop, distance.chi=distance.chi,
+                distance.pval=distance.pval, all.count=all.count, all.prop=all.prop,
+                all.n=all.n, all.chi=all.chi, all.pval=all.pval, all.distance=all.distance,
+                all.distance.prop=all.distance.prop, all.distance.chi=all.distance.chi,
+                all.distance.pval=all.distance.pval)
+  } else {
+    out <- list(count=count, prop=prop, chi=chi, pval=pval, n=n, id=id.out,
+                distance=distance, distance.prop=distance.prop,
+                distance.chi=distance.chi, distance.pval=distance.pval)
+  }
+  return(out)
+}
+
+
+
+digits1 <- get.digits(tax$tax_open)
+digits2 <- get.digits(tax$tax_tamisemi)
+
+dig.test1 <- digit.test(digits1)
+dig.test2 <- digit.test(digits2)
+
+barplot(dig.test2$count, xlab = "Digits", ylab= "Frequency", col = "#CCCCCC", ylim = c(0,30)) 
+abline(h = 18, col = "red")
+
+ barplot(dig.test1$count, xlab = "Digits", ylab= "Frequency", col = "#CCCCCC", ylim = c(0,30)) 
+ abline(h = 18, col = "red")
+```
+
+### Note
+
+I did not have time to do everything I would have liked to the code. I would have liked to improve visualisations by adding labels and titles and choosing better colours. I am sorry that this submission is not at as high a standard as it could be, had I been able to dedicate more time.

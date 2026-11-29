@@ -1,0 +1,1080 @@
+---
+title: "GV330: Summative Assignment"
+subtitle: "Replication of O'Grady \"Careerists Versus Coal Miners: Welfare Reforms and the Substantive Representation of Social Groups in the British Labour Party\""
+date:  "`r format(Sys.time(), '%a/%d/%b')`"
+author: "37652"
+always_allow_html: true
+output: 
+  bookdown::pdf_document2:
+    toc: false
+---
+
+```{r setup, include = FALSE}
+# SETUP
+knitr::opts_chunk$set(echo=FALSE, warning=FALSE, message=FALSE, linewidth=60)
+
+# set working directory
+# setwd("...")
+
+# libraries used by O'Grady
+library(ggplot2)
+library(reshape2)
+library(zoo) 
+library(Matching)
+library(ebal)
+library(austin)
+library(tm)
+# additional libraries used by me
+library(quanteda)
+library(readtext) # for loading the text files from 'MP Files'
+library(quanteda.textmodels) # for wordscores
+library(stringr)
+library(stargazer) # for the regression table
+library(dplyr) # for data manipulation
+library(gridExtra) # for arranging plots
+library(tidyr)
+
+# sourcing functions - I saved them in a seperate folder to make the code less cluttered
+source("functions/multiplot.R")
+source("functions/Upper.R")
+source("functions/Lower.R")
+
+# other options
+options(scipen=999)
+
+```
+
+\vspace{3cm}
+
+# Part 1: Introduction
+
+## Main research question
+
+The main research question concerns political differences between legislators from different occupational backgrounds. O’Grady’s research seeks to assess whether the decline in representation of working-class legislators (and increase in professional career politicians, or ‘careerists’) has led to a decline in parliamentary support for policies in the interests of working-class voters.
+
+This matters because, in the context of the developed world, this domination of political parties by middle-class careerist politicians makes it increasingly difficult for working-class people to enter politics and, consequently, considerably weakens the representation of working-class voters’ interests. This is compounded by the fact that career politicians are more likely to progress to high office once elected (Allen, 2013; Cowley, 2012; Goplerud, 2015; Koop & Bittner, 2011; Ohmura et al., 2018). The effects of these changes in representation are strongest when careerist politicians’ greater strategic concerns are most at odds with working-class legislators’ firmer ideological affinity with working-class voters. O’Grady’s research builds upon findings from other authors in the United States (Alexiadou, 2015; Carnes, 2012, 2013; Carnes & Lupu, 2015) that the backgrounds of government ministers responsible for welfare programs affects their behaviour in terms of how they vote and which bills they sponsor. The key concern is lower political influence of working-class voters due to less support for policies that benefit these citizens. In addition, it has been found that the British public prefers poorer and working-class politicians to those with wealth. The declining representation of working-class people has increased voters’ alienation from political elites, lowering turnout overall, not just amongst working-class voters.
+
+This doesn’t just matter on a hypothetical level; the UK has seen a real decline in working-class legislators throughout the 20th century. Crucially, this decline in representation occurred much more rapidly than the decline in working-class occupations in the general population, meaning that working-class people have become increasingly underrepresented (Evans & Tilley, 2017; Norris & Levendusky, 1995). Moreover, working-class legislators have been replaced by careerists almost one-for-one, making O’Grady’s research on their differences especially relevant. The plot below shows the change in occupational groups in the parliamentary Labour party from 1987-2015.
+
+```{r change-over-time-plot, message=FALSE, warning=FALSE}
+#########################################################################################
+## ILLUSTRATIVE PLOT FOR PART 1 ##
+# occupational groups in the parliamentary Labour party from 1987-2015 #
+
+load("replication_materials/mps_occupations_cps.Rda")
+  
+  plot(mps_occupations_cps[,1],ylim=c(0,35),typ="o",
+       lwd=1.8,cex=1.2,pch=15,yaxt="n",xaxt="n",col="darkred",xlab="",
+       ylab="Percent of Labour MPs",cex.lab=1,
+       main="Careerist and Working-Class MPs",cex.main=0.85,cex.lab=0.8)
+  lines(mps_occupations_cps[,4],ylim=c(0,100),type="o",
+        lwd=1.8,cex=1.2,pch=17,col="dodgerblue3")
+  
+  axis(1,labels=c("1987-92","1992-97","1997-01","2001-05","2005-10","2010-15"),at=c(1:6),
+       cex.axis=0.7)
+  axis(2,las=1,cex.axis=0.9)
+  legend("bottom", c("Working Class", "Careerist"),
+       inset = c(0, -0.35), # Moves it below the plot
+       xpd = TRUE,
+       lwd = c(rep(1.5, 2)),
+       pch = c(15, 17),
+       col = c("darkred", "dodgerblue3"),
+       ncol = 2,
+       cex = 0.8)
+
+```
+
+## Main research claims
+
+O’Grady’s main hypotheses for testing are (relative to “middle” politicians):
+
+1.  Working-class legislators are more likely to defend traditional benefits whereas careerists are more likely to support welfare reform.
+
+2.  Careerists were more likely than working-class politicians to shift their position toward welfare reform in the Blair era.
+
+O’Grady believes that careerists are more likely to adopt policies for strategic reasons because they have greater concern for career advancement and electoral success, whereas working-class politicians are more likely to authentically represent their ideologies. This will hypothetically show in each type of politician’s response to welfare reforms, since careerists are more likely to abide, appealing to the majority and remaining loyal to leadership, and working-class voters are more likely to defend the interests of working-class voters.
+
+The research is descriptive, seeking to observe the impact that legislators' backgrounds have on their support for welfare reform. O’Grady does touch on the mechanisms behind why the two different types of politicians behave differently, summarised in three as occupational socialisation, differential recruitment and differing career incentives. But, this is merely a theoretical overview leaning heavily on the work of other authors which he uses to inform his hypotheses; his research focuses on the descriptive research question as he observes and measures differences.
+
+## Data and sources
+
+Speeches used to measure MPs’ policy positions are a sample from a collection of every speech concerning welfare reforms made in the House of Commons from 1987 to 2007. He ended with a total of 324 rows of data (documents).
+
+Data on MPs’ prior professions comes from a database being developed by vanHeerde-Hudson and Campbell of information about British MPs and election candidates since 1945. Information regarding age, sex, race, and education also comes from this dataset. O'Grady filled gaps in this data using publicly available biographies from Almanacs of British Politics and newspaper obituaries.
+
+## Variables and operationalisation
+
+**Dependent variable**: MPs support for welfare reform was operationalised by scaling documents from strongest support for welfare provision to strongest emphasis on welfare reform according to a statistically assigned score in relation to hand-collated reference documents representing the extremes. O'Grady uses a procedure developed by Laver, Benoit and Gary (2003) called WordScores to score documents according to their similarity with the reference texts, measured by word usage (i.e. frequency of different words)[^1]. MPs are represented as up to two documents (aggregations of all speeches made about welfare), each assigned to either pre-Blair or Blair era.
+
+[^1]: O’Grady validated the scale in three ways, verifying sensible placement of MPs based on prior knowledge, making statistical comparisons between estimated positions of MPs who theoretically should diverge, and examining language associated with each end of the scale to ensure sense in the context of positions of welfare reform.
+
+**Independent variable**: Representation of social groups in parliament is operationalised by coding MPs (assigning a numerical value) from the British Labour Party into three groups: working-class, careerist, or “middle”, based on their occupational background before entering politics. “Middle” MPs are a control group, split into three categories: professionals, public-sector workers, and private-sector workers.
+
+## Statistical methods
+
+O’Grady calculates means to evaluate the difference between groups in their support for welfare reforms. He uses regression (statistical analysis of the effects of different factors on welfare support), controlling for additional characteristics such as age, as well as matching (comparing MPs who are identical with respect to particular features) to rule out the influence of potential confounders and confirm that occupational background is strongly correlated with welfare support. Matching was used in validation to directly compare as many MP pairs as possible where one is a careerist and the other working-class, but who represent near identical seats according to a number of constituency-level factors, such as their demand for traditional welfare policies (use of benefits) and their competitiveness (size of MPs’ majorities). He uses probability tests to find that the probability of a difference in means based on additional factors (including age, sex, ethnicity and education level) was not significant.
+
+## Main findings
+
+The main findings of the paper are as follows:
+
+1.  The average MP was more pro-reform in the second period compared with the first, reflecting Labour’s shift over time.
+
+2.  Working-class MPs had a stronger ideological attachment to welfare provision, whereas careerists were more likely to support welfare reforms[^2].
+
+3.  The results were reflected in legislative voting; the shift from working-class MPs to careerists considerably weakened the representation of working class voters’ interests.
+
+4.  Polarisation of careerist vs working-class MPs occurred between the two periods, with the change in position of careerists being much more pronounced.
+
+    -   “Middle” politicians fell between these.
+
+[^2]: “Being working-class is associated with being one quarter more toward the pro-welfare end of the scale, while being careerist is associated with being more than one sixth further toward the antiwelfare end.” (p557)
+
+## Robustness checks
+
+O’Grady performs statistical analysis and tests to check the robustness of his findings. He uses regression and matching to confirm that his findings are robust to alternative explanations, including other characteristics of MPs and their constituencies. He also uses t-tests (are averages the same) and a Kolmogorov-Smirnov test (are patterns the same) to test the null hypothesis of no difference between working-class and careerist MPs. Additionally, he extends this analysis to overtime changes within MPs and to other occupational groups.
+
+\vspace{5cm}
+
+# Part 2: Computational Reproducibility
+
+O'Grady's code ran smoothly and mostly problem-free. It was annotated well, making it very easy to understand and interpret. I made alterations to directory paths since I decided to work in a different directory to where the files are stored for this report; I simply added "replication_materials/" to the start of all filepaths used by O'Grady. I first ran the code in the file "OGrady_replication.R" in the replication_materials folder[^3]. In this file, I added code to create two new folders to keep outputs organised; one for figures and one for data. I had to install several packages, including the austin package, as they are no longer widely used so were not present in my existing environment. The biggest issue with O'Grady's code was that the replication script includes a hardcoded filepath to his personal Dropbox, posing privacy and security risks as well as undermining replicability; I had to modify this path to run the code successfully.
+
+[^3]: It wasn't necessary to change the filepaths in this script, since it is in the same relative working directory to the data files as O'Grady worked in.
+
+Below I have replicated a selection of O'Grady's visualisations which I believe to be most illustrative of the main findings of the paper, as outlined in [Main Findings]. Figure 1 shows the shift in the estimated wordscores for all of the sampled MPs between the two periods, directly displaying main finding number 1. Figure 2 shows main finding number 2 and Figure 3 displays main finding number 4 (Figure 4 illustrates how the “middle” politicians fit into this). I consider the regression table to be a main result as it confirms that the observed effects of being careerist or working-class are robust to a number of external factors. Figure 5 shows main finding number 3, however, it is not truly ‘replicable’ as O’Grady creates the plot by inputting values with no demonstration of how they were calculated[^4].
+
+[^4]: Further explanation of this critique in [Appendix 1].
+
+I have omitted O’Grady’s other main figures along with the figures from the supplementary materials since these serve validation purposes, rather than displaying main findings.
+
+```{r exact-replication, include = FALSE}
+
+system.time({
+  
+#########################################################################################
+#### PART 1: CREATE WORDSCORE ESTIMATES FOR LABOUR MPS ####
+
+# 1. Prep Corpus and term-document matrix
+  
+# Load all documents being estimated by inserting file location below
+  directory <- "replication_materials/MP Files"
+  
+# Create corpus
+  textcorpus <- Corpus(DirSource(directory),readerControl = list(reader=readPlain))
+  
+# Remove white spaces, make lower case
+  textcorpus <- tm_map(textcorpus, stripWhitespace)
+  textcorpus <- tm_map(textcorpus,content_transformer(tolower))
+  
+# Remove stopwords 
+  textcorpus <- tm_map(
+    textcorpus, removeWords, c("a", "also", "am", "an", "and", "are","as", "at", "be", 
+                               "because", "but", "by", "go", "going", "gone", "he", 
+                               "her", "hers", "herself", "him", "himself", "his", "i", 
+                               "if", "in",  "is", "it", "itself", "may", "me", "my", 
+                               "myself", "of", "on", "or", "our", "ours", "ourselves", 
+                               "out", "perhaps", "so", "that", "the", "their", "theirs", 
+                               "them", "then",  "therefore", "these", "they", "this", 
+                               "those", "though", "thus", "to", "us", "was", "we", 
+                               "went", "when", "where","whether", "which", "while", 
+                               "who", "whom", "with", "would", "you", "your", "yours", 
+                               "yourself", "yourselves", "for", "its", "has", "had", 
+                               "have", "s", "now", "do", "does", "there", "yes", "no", 
+                               "than", "can", "could",  "re", "she", "will", "per", "non", 
+                               "how", "from", "been", "being", "irranca", "hon", "ion", 
+                               "yts", "benchers", "tories", "finsbury", "some", "such", 
+                               "said", "say", "tory", "ms short", "theour", "ask", "any", 
+                               "all", "point", "not"))
+  
+# Due to an issue with new version of tm package, need to extract the document names at 
+# this point (removing numbers also removes the document names)
+  wordmat <- TermDocumentMatrix(textcorpus)
+  col.names <- colnames(wordmat)
+  
+# Remove numbers
+  textcorpus <- tm_map(textcorpus,removeNumbers)
+  
+# Create term document matrix, name the columns
+  wordmat1 <- TermDocumentMatrix(textcorpus)
+  colnames(wordmat1) <- col.names
+  
+# Remove rare words
+  wordmat1 <- removeSparseTerms(wordmat, 0.97)  #remove words occurring in only some docs 
+  #[if =0.99, in only one doc; shd consider 0.985]
+  
+# Final term document matrix
+  wordmat1 <- as.matrix(wordmat1)
+  dim(wordmat1)  
+  
+########################
+  
+#2. Wordscores
+  
+# Set References
+  ref <- c(which(colnames(wordmat1)=="ref_left.txt"),
+           which(colnames(wordmat1)=="ref_right.txt")) # reference texts
+  vir <- 1:length(colnames(wordmat1)) # all texts
+  vir <- vir[-ref]  # virgin texts only
+  
+# Convert to the format needed for austin, a word frequency matrix
+  wordmatws <- as.wfm(wordmat1)
+  
+# Score the reference documents
+  r <- getdocs(wordmatws, ref)
+  ws <- classic.wordscores(r, scores=c(-5,5))
+  thescores <- coef(ws)
+  
+# Wordscore results for all virgin documents
+  v <- getdocs(wordmatws, vir)
+  results <- as.data.frame(predict(ws, newdata=v))
+  
+# Sort out names and period dummy
+  names<-c(rownames(results))
+  results$names <- names
+  
+  results$firstperiod <- rep(0,length(results$names))
+  for(i in 1: length(results$names)){
+    if( length(grep("8794",results$names[i])) > 0 ){
+      results$firstperiod[i] <- 1
+    }
+  }
+  
+  results$namesOld <- results$names
+  for(i in 1:length(results$names)){
+    results$names[i] <- gsub("_"," ",results$names[i])
+    results$names[i] <- gsub(" 8794","",results$names[i])
+    results$names[i] <- gsub(".txt","",results$names[i])
+  }
+  
+  
+# standard errors and confidence intervals
+  colnames(results)[2] <- "stderror"
+  results$lower <- results$Score - (results$stderror*1.96)
+  results$upper <- results$Score + (results$stderror*1.96)
+  
+# final dataset
+  results <- subset(results, select = c(6,8,1,9,10,2,7))
+  save(results,file="data/positions_cps.Rda") # Edited here to change the path as it was 
+  # still to O'Grady's Dropbox
+  
+})
+
+```
+
+```{r fig1, fig.cap="Replication: Distributions of estimated positions on welfare reform for Labour MPs, 1987-1994 and 1994-2007.", message=FALSE, warning=FALSE}
+#### PART 2: FIGURES AND TABLES IN THE PAPER ####
+#########################################################################################
+
+### Figure 2, densities of wordscores positions ###
+
+y <- load("replication_materials/positions_cps.Rda")
+p <- get(y)
+rm(y)
+ 
+# Tidy up the wordscores estimates
+  p$names[p$names=="Nicholas Brown"] <-"Nick Brown"
+  p$names[p$names=="Alan WilliamsSwansea"] <-"Alan Williams"
+  p$names[p$names=="Thomas Graham"] <-"Tommy Graham"
+  p$names[p$names=="Thomas McAvoy"] <-"Tommy McAvoy"
+  p1 <- p[p$firstperiod==1,]
+  p2 <- p[p$firstperiod==0,]
+  
+  p <- p[order(p$Score),]
+  p1 <- p1[order(p1$Score),]
+  p2 <- p2[order(p2$Score),]
+  
+
+# Create melted dataset for plotting
+  p1_score <- c(p1$Score, rep(NA,length(p2[,1]) - length(p1[,1])))
+  both_p <- as.data.frame(cbind(p1_score,p2$Score))
+  colnames(both_p)[2] <- "p2_score"
+
+  bothpm <- melt(both_p)
+  bothpm <- bothpm[-(124:201),]
+  colnames(bothpm)[1] <- "Period"
+  bothpm$Period <- as.character(bothpm$Period)
+  bothpm$Period[bothpm$Period=="p2_score"] <- "1994-2007"
+  bothpm$Period[bothpm$Period=="p1_score"] <- "1987-1994"
+  
+# Plot
+  densities <- (ggplot(bothpm, aes(x=value, colour=Period)) +
+                  geom_line(stat="density",size=1.05) +
+                  xlim(-2,2)  +
+                  geom_hline(aes(yintercept=0),size=0.001) +
+                  xlab("Estimated Wordscores Position") +
+                  theme(axis.text.x = element_text(size = 10,colour="black")) +
+                  theme(axis.text.y = element_text(size = 10,colour="black")) +
+                  theme(axis.title=element_text(size=11)))
+  densities
+  
+  
+```
+
+```{r fig2, fig.cap="Replication: Estimated relationships between occupational background and Labour MPs’ positions on welfare reform, 1994-2007."}
+#########################################################################################
+
+### Figure 3, Estimated Relationships ###
+  
+# Full dataset of MPs' positions and characteristics 
+  load("replication_materials/mpsconstits_cps.Rda")
+  
+# Estimates
+  reg1wcs <- summary(lm(position ~ wclass, data=mpsconstits))
+  reg1cs <- summary(lm(position ~ careerist, data=mpsconstits))
+
+# Dataset for plotting
+  ests <- c(reg1cs$coef[2], reg1wcs$coef[2])
+  se <- c(reg1cs$coef[4],reg1wcs$coef[4])
+  names <- c("Careerist","Working-Class")
+  relationships <- as.data.frame(cbind(names,ests,se))
+  relationships$names <- as.character(relationships$names)
+  relationships$se <- as.numeric(as.character(relationships$se))
+  relationships$ests <- as.numeric(as.character(relationships$ests))
+  relationships$lower <- relationships$ests - (relationships$se*1.96)
+  relationships$upper <- relationships$ests + (relationships$se*1.96)
+  
+# Figure
+  relationships$index <- c(1:2)
+  est.relationships <- (ggplot(relationships, aes(y=index, x=ests)) + 
+                        geom_errorbarh(aes(xmin=lower, xmax=upper), height=.1, 
+                                       col="darkred") +
+                        geom_point(aes(y=index, x=ests), size=2, col="darkred", 
+                                   shape=21, fill="darkred") +
+                        geom_vline(aes(xintercept=0)) +
+                        scale_y_discrete(name="",limits=c(relationships$names))+
+                        xlab("Estimated Difference") +
+                        #geom_hline(aes(yintercept=2.5),lty=3) +
+                        #ggtitle("(b) Impact of Being Careerist \n") +
+                        scale_x_continuous(limits = c(-0.7,0.7)) +
+                        theme(plot.title = element_text(size=11,colour="black",
+                                                        face="bold")) +
+                        theme(axis.text.y = element_text(size = 9,colour="black",
+                                                         hjust=0)) +
+                        theme(axis.text.x = element_text(size = 9,colour="black")) +
+                        theme(axis.title=element_text(size=10)))
+
+  est.relationships
+
+  
+```
+
+```{r fig3, fig.cap="Replication: Change in mean position over time, careerist and working-class MPs who appear in both periods."}
+#########################################################################################
+  
+### Figure 8: over-time chart for MPs appearing twice ### 
+  
+# Dataset of subset of MPs appearing in both periods 
+  load("replication_materials/overtimechange_cps.Rda")
+  
+  Means <- c(mean(ptwice_reg$Score_first[which(ptwice_reg$careerist==1 )]),
+             mean(ptwice_reg$Score_second[which(ptwice_reg$careerist==1 )]),
+             mean(ptwice_reg$Score_first[which(ptwice_reg$wclass==1 )]),
+             mean(ptwice_reg$Score_second[which(ptwice_reg$wclass==1 )]))
+  
+  Uppers <- c(Upper(ptwice_reg$Score_first[which(ptwice_reg$careerist==1 )]),
+              Upper(ptwice_reg$Score_second[which(ptwice_reg$careerist==1 )]),
+              Upper(ptwice_reg$Score_first[which(ptwice_reg$wclass==1 )]),
+              Upper(ptwice_reg$Score_second[which(ptwice_reg$wclass==1 )]))
+  
+  Lowers <- c(Lower(ptwice_reg$Score_first[which(ptwice_reg$careerist==1 )]),
+              Lower(ptwice_reg$Score_second[which(ptwice_reg$careerist==1 )]),
+              Lower(ptwice_reg$Score_first[which(ptwice_reg$wclass==1 )]),
+              Lower(ptwice_reg$Score_second[which(ptwice_reg$wclass==1 )]))
+  
+  Period <- rep(c("1987-1994","1994-2007"),2)
+  name <- c("b","b","a","a")
+  effects <- data.frame(Means,Uppers,Lowers,Period,name)
+  
+  # I changed the code here to gove the chart a name to reuse later
+  fig8chart <- ggplot(data = effects, aes(x = name, y = Means, ymin = Lowers, 
+                                         ymax = Uppers, colour = Period)) +
+    geom_point(position = position_dodge(width = 0),size=2) +
+    geom_errorbar(position = position_dodge(width = 0), width = 0.05) +
+    coord_flip() +
+    scale_x_discrete(name="") +  
+    scale_colour_manual(values = c("darkgreen", "darkorange")) +
+    geom_hline(aes(yintercept=0),size=0.1) +
+    theme(axis.text.x = element_text(size = 11,colour="black",hjust=0))+
+    theme(axis.text.y = element_text(size = 11,colour="black")) +
+    theme(axis.title=element_text(size=11)) +
+    labs(y = "Estimated Position") +
+    labs(x = "") +
+    scale_x_discrete(labels=c("Working-Class",
+                              "Careerist"))
+  fig8chart
+```
+
+```{r regrssion-setup, include = FALSE}
+#########################################################################################
+
+### Table 1, Regression Results ###
+
+# (i) Working-Class 
+  
+# I had to change the following code slightly in order to output the regression table. 
+# I did this by removing the summary() function for each reg_col assignment and using 
+# stargazer to create the regression table.
+
+# Just demographic controls
+reg_col1 <- lm(position ~ wclass + careerist + dob + sex + uni + black, data=mpsconstits)
+# Plus constituency benefit use
+reg_col2 <- lm(position ~ wclass + careerist + bens + dob +sex + uni + black, 
+               data=mpsconstits)
+# Plus constituency majority
+reg_col3 <- lm(position ~ wclass + careerist + bens + maj + dob +sex + uni + black,
+               data=mpsconstits)
+```
+
+```{r regression-table, results='asis'}
+stargazer(
+  reg_col1, reg_col2, reg_col3,
+  type = "latex",
+  header = FALSE,
+  title = "Regression Results for MPs’ Rhetorical Positions",
+  dep.var.labels = "Position",
+  covariate.labels = c(
+    "Working-class", "Careerist", "Year of birth", "Female",
+    "University-educated", "Black", "Constituency benefit usage (%)",
+    "Electoral majority (%)"
+  ),
+  omit.stat = c("f", "ser"),
+  digits = 3,
+  star.cutoffs = c(0.1, 0.05, 0.01),
+  table.placement = "!htbp",
+  no.space = TRUE
+)
+```
+
+```{r fig4, fig.cap="Replication: Change in mean position over time, all occupational groups."}
+#########################################################################################
+  
+### Figure 9: over-time chart for MPs appearing twice ### 
+
+# Load data for 8794
+  mps8794 <- load("replication_materials/MPS8794all_CPS.Rda")
+
+  Means <- c(mean(mps8794_all$position[which(mps8794_all$careerist==1)]),
+             mean(mpsconstits$position[which(mpsconstits$careerist==1)]),
+             mean(mps8794_all$position[which(mps8794_all$finance_bus==1)]),
+             mean(mpsconstits$position[which(mpsconstits$finance_bus==1)]),
+             mean(mps8794_all$position[which(mps8794_all$prof==1)]),
+             mean(mpsconstits$position[which(mpsconstits$prof==1)]),
+             mean(mps8794_all$position[which(mps8794_all$public_vol==1)]),
+             mean(mpsconstits$position[which(mpsconstits$public_vol==1)]),  
+             mean(mps8794_all$position[which(mps8794_all$wclass==1)]),
+             mean(mpsconstits$position[which(mpsconstits$wclass==1)]))
+
+  Uppers <- c(Upper(mps8794_all$position[which(mps8794_all$careerist==1)]),
+              Upper(mpsconstits$position[which(mpsconstits$careerist==1)]),
+              Upper(mps8794_all$position[which(mps8794_all$finance_bus==1)]),
+              Upper(mpsconstits$position[which(mpsconstits$finance_bus==1)]),
+              Upper(mps8794_all$position[which(mps8794_all$prof==1)]),
+              Upper(mpsconstits$position[which(mpsconstits$prof==1)]),
+              Upper(mps8794_all$position[which(mps8794_all$public_vol==1)]),
+              Upper(mpsconstits$position[which(mpsconstits$public_vol==1)]),  
+              Upper(mps8794_all$position[which(mps8794_all$wclass==1)]),
+              Upper(mpsconstits$position[which(mpsconstits$wclass==1)]))
+
+  Lowers <- c(Lower(mps8794_all$position[which(mps8794_all$careerist==1)]),
+              Lower(mpsconstits$position[which(mpsconstits$careerist==1)]),
+              Lower(mps8794_all$position[which(mps8794_all$finance_bus==1)]),
+              Lower(mpsconstits$position[which(mpsconstits$finance_bus==1)]),
+              Lower(mps8794_all$position[which(mps8794_all$prof==1)]),
+              Lower(mpsconstits$position[which(mpsconstits$prof==1)]),
+              Lower(mps8794_all$position[which(mps8794_all$public_vol==1)]),
+              Lower(mpsconstits$position[which(mpsconstits$public_vol==1)]),  
+              Lower(mps8794_all$position[which(mps8794_all$wclass==1)]),
+              Lower(mpsconstits$position[which(mpsconstits$wclass==1)]))
+  
+  Period <- rep(c("1987-1994","1994-2007"),5)
+  name <- c("e","e","d","d","c","c","b","b","a","a")
+  effects <- data.frame(Means,Uppers,Lowers,Period,name)
+  
+  fig9chart <- ggplot(data = effects, aes(x = name, y = Means, ymin = Lowers, 
+                                          ymax = Uppers, colour = Period)) +
+    geom_point(position = position_dodge(width = 0),size=2) +
+    geom_errorbar(position = position_dodge(width = 0), width = 0.1) +
+    coord_flip() +
+    scale_x_discrete(name="") +  
+    scale_colour_manual(values = c("darkgreen", "darkorange")) +
+    geom_hline(aes(yintercept=0),size=0.1) +
+    theme(axis.text.x = element_text(size = 11,colour="black",hjust=0))+
+    theme(axis.text.y = element_text(size = 9,colour="black")) +
+    theme(axis.title=element_text(size=11)) +
+    labs(y = "Estimated Position") +
+    labs(x = "") +
+    scale_x_discrete(labels=c("Working-Class",
+                              "Public & Voluntary\n Sectors",
+                              "Professional",
+                              "Private Sector",
+                              "Careerist"))
+
+  fig9chart
+  
+```
+
+```{r fig5, fig.cap="Replication: Rates of rebellion by type of MP in key votes on welfare reform, 1997-1999."}
+  
+# Set up plotting layout
+par(mfrow=c(1,2))
+
+# Left plot: All Votes on Welfare
+barplot(c(0.345,0.2,0.041), ylim=c(0,0.42), xlim=c(0,1.2), col="darkred",
+        ylab="Proportion", yaxt="n",
+        space=0.5, width=0.3,
+        names.arg=c("Working \nClass","Other","Careerist"),
+        cex.names=1, cex.lab=1, cex.main=1,
+        main = "All Votes on Welfare, 1997-2001")
+axis(2, las=2, cex.axis=1)
+
+# Right plot: Berry Amendment
+a <- c("Working \nClass", "Other", "Careerist")
+b <- c("Voted Against", "Abstained")
+ginis <- matrix(nrow=2, ncol=3)
+dimnames(ginis) <- list(b, a)
+ginis[1,] <- c(0.327, 0.159, 0.041)
+ginis[2,] <- c(0.132, 0.072, 0.055)
+
+barplot(ginis, beside=TRUE, col=c("darkred", "dodgerblue3"), las=1, ylab="Proportion", 
+        main="Berry Amendment, 1999 Welfare \nReform and Pensions Bill", ylim=c(0,0.42),
+        cex.names=1, cex.main=1, cex.lab=1, cex.axis=1)
+legend("topright", c("Voted Against", "Abstained"),
+       fill=c("darkred", "dodgerblue3"), cex=1)
+
+```
+
+\clearpage
+
+# Part 3: Potential Improvements
+
+The three potential improvements I would suggest for the paper are as follows:
+
+1.  Extension: Alternative policy areas
+
+2.  Extension: Post-2007 (e.g. the Corbyn Era)
+
+3.  Text analysis technique: quanteda
+
+## Extensions
+
+O’Grady’s analysis focuses solely on support for welfare policies. Whilst this is a critical case, it would be interesting to validate whether careerist and working-class MPs systematically diverge by examining other domains, such as privatisation and nationalisation (e.g., attitudes toward Royal Mail, railways, utilities), taxation (progressive vs. flat taxes, corporate tax stances), labour market regulation (minimum wage debates, union protections) and education and healthcare reform (support for market-based reforms or public sector investment) to name a few. The same method of scaling speeches could be applied, and if occupational background effects are consistent across domains, it would suggest a deep-rooted difference in ideological orientation. Alternatively, if effects vary by issue, it would offer more nuanced insights about contexts where background matters most.
+
+Building on this, O’Grady’s claims that careerists and working-class politicians behave inherently differently to one another are weak given the unique circumstances in which he conducted his analysis. Granted, he required this controversial period to polarise results, but this may have led to misleading conclusions about the extent of the impact of occupational background on the behaviour of MPs and their support for the needs of the working-class. I would like to see an extension of the same analyses carried out during the Corbyn era for example. O’Grady acknowledges himself: “my framework would make different predictions about intraparty differences under the leadership of the current Labour leader Jeremy Corbyn” (p569). He refers to his findings with Slapin, Kirkland, Lazzarro & Leslie (2018) that rebellious behaviour may be more likely among centrists than working-class MPs in this period. Under Corbyn, Labour leadership moved sharply to the left which alters strategic calculations for careerists; supporting the leadership may pull them leftward rather than rightward, potentially reversing earlier patterns. Analysis of post-2007 speeches, rebellions, or new voting patterns could show whether the occupational divides persisted, narrowed, or reversed, providing a powerful test of the generalisability and conditions of O’Grady’s core theory.
+
+## Quanteda
+
+My final recommendation (and the one I will implement in [Part 4]) is to update the text analysis techniques. I would suggest use of the quanteda package by Benoit, Watanabe, Wang, Nulty, Obeng, Müller and Matsuo (2018) in the pre-processing of text data from speeches. This is because all of the operations performed on the data by O’Grady using multiple (outdated) packages including austin and tm can be performed much more easily and efficiently using quanteda, as it is developed specifically for quantitative text analysis. 
+
+O’Grady’s approach is more traditional. Before the more recent developments in quanteda, working with wordscores often meant that preparation of the document-term matrix, separation of reference and virgin texts, scoring documents and predicting scores all had to be done manually. quanteda (with quanteda.textmodels) integrates all this into a single, clean, object-oriented flow, as demonstrated by my modified code which can be found in the [Code Appendix]. 
+
+O’Grady encounters an issue at line 107 of his code due to the tm package:
+
+```{r ogrady-issue, echo=TRUE, eval=FALSE}
+# Due to an issue with new version of tm package, need to extract the document names at 
+#this point (removing numbers also removes the document names)
+```
+
+Issues like this will not occur with use of the bespoke quanteda package and overall, it is a much faster way to compute the wordscores model requiring fewer steps and fewer lines of code[^5].
+
+[^5]: See [Part 4: Implement One Improvement] for a comparison of computation times.
+
+Furthermore, due to its recent popularity and comprehensive documentation, the quanteda method is better set up for replication. In 2020, the package won Best Statistical Software Award from the Society for Political Methodology for its “extraordinary documentation” which “makes it accessible for researchers from a variety of backgrounds”. Most text analysis papers today strongly prefer quanteda over the old austin pipeline and professional political science research almost always use quanteda for wordscores. 
+
+I identified a few other issues with O’Grady’s method that I do not have the space to discuss, namely relying on minute sample sizes, a lack of transparency in some code and sub-optimal data storage and sharing. Further explanation can be found in the [Appendix 1].
+
+# Part 4: Implement One Improvement
+
+I used the quanteda package to improve O'Grady's pre-processing. In one simple pipeline (shown below) I created a corpus from the MP files, tokenised each document and then converted this to a document-feature matrix. This involved removing punctuation and numbers, removing stopwords, converting all letters to lower case, and removing rare words.
+
+```{r quanteda-demo, echo=TRUE, eval=FALSE}
+dfm_trimmed <- texts %>%
+  corpus() %>%
+  tokens(remove_punct = TRUE, remove_numbers = TRUE ) %>%
+  dfm() %>%
+  dfm_remove(all_stopwords) %>%
+  dfm_tolower() %>%
+  dfm_trim(sparsity = 0.97)
+```
+
+The quanteda package includes a pre-defined list of stopwords (common, uninformative words). In his code, O'Grady defines his own stopwords, but some of the words in quanteda's list are not in his so I decided to remove quanteda's stopwords as well as the words in O'Grady's list that are not already included (some of these are more topic-specific, such as "tory", hence why they are not included in quanteda's list). I then set the same reference documents as O’Grady and calculated new wordscores using textmodel_wordscores(). I considered using a wordfish model (an unsupervised text analysis approach) from the quanteda package to scale the documents, however, since for this task I am interested in interpretability on a known scale and O’Grady already set up reference texts using expert knowledge of MPs ideological positions, I decided to stick with wordscores.
+
+I used the system.time() function to compare computational efficiency of the pre-processing stage (the time taken to get from the raw data to saving the final results for MP scores) for both O'Grady's original method and my modified method using quanteda. O'Grady's method takes consistently around 10-12 seconds, whereas quanteda takes around 6-9. This is for a relatively small dataset, so it is easy to see how this difference would scale up for larger data, illustrating one of the key benefits of quanteda. 
+
+On the following pages are a series of side-by-side plots showing how the results of the main findings replicated earlier in this report have changed[^6]. As evident, my modified pre-processing had little impact (I have added labels to the plots where the differences are difficult to see visually), and the main findings remain unchanged. One exception is in the distributions of the estimated positions on welfare reform (Figure 6), with my results showing more variation. The only significantly different result is in the effect of sex in the third regression model that accounts for all variables. While previously insignificant, it becomes significant at the 10% level in the model using data pre-processed by quanteda. Although this change does not alter the overall conclusion, it is notable as it suggests that the method of text pre-processing may influence the apparent importance of additional characteristics consodered by O'Grady. In this case, the increased significance of sex implies that the quanteda approach may capture linguistic patterns or issue salience that make gender differences in MPs’ positions more detectable. This could be due to the removal of additional stopwords or perhaps differences between the textmodel_wordscores() algorithm and O'Grady’s implementation of classic.wordscores().
+
+[^6]: I have only included regression results for model 3 in this section, since this is the only one with a change in significance. For side-by-side comparisons of the other regression results, please see [Appendix 2].
+
+Another visually notable change is the shift in estimated positions of working-class MPs between the two periods, as shown in Figure 8. The size of the shift decreases only slightly (by 0.03 points) compared to O'Grady's estimate, but the confidence intervals appear very close. They do not overlap however; the upper bound of the first period estimate is -0.48483281 and the lower bound of the second period estimate is -0.4893681. Despite the small difference between these bounds, the slight gap implies that the difference is statistically significant at conventional levels. Therefore, while the visual impression might suggest closeness, the result still supports a meaningful shift in positions over time for working-class MPs.
+
+All of O’Grady’s conclusions still stand. My improvement was in the interest of modernising the approach, improving replicability, and increasing computational efficiency, rather than seeking new findings.
+
+\vspace{3cm}
+
+```{r quanteda-wordscores, include = FALSE}
+#########################################################################################
+## PART 4 CODE ##
+
+system.time({ # timing the code to compare efficiency of methods
+  
+# reading all .txt files in the folder
+texts <- readtext::readtext(paste0(directory, "/*.txt"))
+
+#########################################################################################
+# CREATING DFM
+
+# concatenated list of all stopwords (adding O'Grady's extra ones to the list of 
+# quanteda's stopwords)
+all_stopwords <- c(
+  stopwords("english"), "also", "go", "going", "gone", "may", "perhaps", 
+  "therefore", "though", "thus", "us", "went", "whether", "s", "now", "yes", 
+  "can", "re", "per", "non", "irranca", "hon", "ion", "yts", "benchers", 
+  "tories", "finsbury", "said", "say", "tory", "ms short", "theour", "ask", 
+  "point") 
+
+# simple flow to create the document-feature matrix from the texts
+dfm_trimmed <- texts %>%
+  corpus() %>%
+  tokens(remove_punct = TRUE, remove_numbers = TRUE ) %>%
+  dfm() %>%
+  dfm_remove(all_stopwords) %>%
+  dfm_tolower() %>%
+  dfm_trim(sparsity = 0.97)
+
+
+#########################################################################################
+# CALCULATING WORDSCORES
+
+# assigning reference scores
+ref_docs <- c("ref_left.txt", "ref_right.txt")
+ref_scores <- c(-5, 5)
+y <- rep(NA, ndoc(dfm_trimmed))
+names(y) <- docnames(dfm_trimmed)
+y[ref_docs] <- ref_scores
+
+# estimating and predicting Wordscores
+ws_model <- textmodel_wordscores(dfm_trimmed, y = y)
+predicted <- predict(ws_model, newdata = dfm_trimmed, se.fit = TRUE)
+
+# creating results dataframe
+my_results <- data.frame(
+  names = names(predicted$fit),
+  Score = predicted$fit,
+  stderror = predicted$se.fit
+) %>%
+  mutate(
+    firstperiod = ifelse(str_detect(names, "8794"), 1, 0),
+    namesOld = names,
+    names = names %>%
+      str_replace_all("_", " ") %>%
+      str_remove(" 8794") %>%
+      str_remove(".txt"),
+    lower = Score - 1.96 * stderror,
+    upper = Score + 1.96 * stderror
+  ) %>%
+  select(namesOld, firstperiod, names, Score, lower, upper, stderror)
+
+# saving results as Rda (for R users)
+save(my_results, file = "data/positions_cps_mine.Rda")
+
+})
+
+```
+
+```{r fig6, fig.cap="Side-by-side distributions of estimated positions on welfare reform for Labour MPs, 1987-1994 and 1994-2007."}
+#########################################################################################
+## the rest of the code is mostly copied directly from O'Grady, since I aim to recreate 
+# his visualisations using my differently processed data and compare them, so I have 
+# used the same code as him, changing objects where necessary and updating dataframes 
+# with new scores.
+
+# The titles at the top of each chunk refer to which of O'Grady's visualisations I am 
+# replicating with the new scaling results.
+
+### Figure 2, densities of wordscores positions ###
+
+y <- load("data/positions_cps_mine.Rda")
+
+p <- get(y)
+rm(y)
+
+# Tidy up the wordscores estimates
+p$names[p$names=="Nicholas Brown"] <-"Nick Brown"
+p$names[p$names=="Alan WilliamsSwansea"] <-"Alan Williams"
+p$names[p$names=="Thomas Graham"] <-"Tommy Graham"
+p$names[p$names=="Thomas McAvoy"] <-"Tommy McAvoy"
+p1 <- p[p$firstperiod==1,]
+p2 <- p[p$firstperiod==0,]
+
+p <- p[order(p$Score),]
+p1 <- p1[order(p1$Score),]
+p2 <- p2[order(p2$Score),]
+
+# Create melted dataset for plotting
+p1_score <- c(p1$Score, rep(NA,length(p2[,1]) - length(p1[,1])))
+both_p <- as.data.frame(cbind(p1_score,p2$Score))
+colnames(both_p)[2] <- "p2_score"
+
+bothpm <- melt(both_p)
+bothpm <- bothpm[-(124:201),]
+colnames(bothpm)[1] <- "Period"
+bothpm$Period <- as.character(bothpm$Period)
+bothpm$Period[bothpm$Period=="p2_score"] <- "1994-2007"
+bothpm$Period[bothpm$Period=="p1_score"] <- "1987-1994"
+
+# Plot
+my_densities <- (ggplot(bothpm, aes(x=value, colour=Period)) +
+                geom_line(stat="density",size=1.05) +
+                xlim(-2,2)  +
+                geom_hline(aes(yintercept=0),size=0.001) +
+                xlab("My Estimated Wordscores Position") +
+                theme(axis.text.x = element_text(size = 10,colour="black")) +
+                theme(axis.text.y = element_text(size = 10,colour="black")) +
+                theme(axis.title=element_text(size=11)) + 
+                scale_y_continuous(limits = c(0, 1.5))
+)
+
+grid.arrange(densities + theme(legend.position = "none") + scale_y_continuous(
+  limits = c(0, 1.5)), my_densities, ncol = 2,
+             widths = c(1, 1.4))
+
+```
+
+```{r fig7, fig.cap="Side-by-side estimated relationships between occupational background and Labour MPs’ positions on welfare reform, 1994-2007."}
+
+#########################################################################################
+
+### Figure 3, Estimated Relationships ###
+
+# O'Grady's full dataset of MPs' positions and characteristics (scores are wrong as
+# they are based on his model)
+load("replication_materials/mpsconstits_cps.Rda")
+
+# updating O'Grady's dataset using my predicted wordscores using quanteda
+mpsconstits <- mpsconstits %>%
+  left_join(
+    my_results %>% filter(firstperiod == 0) %>% select(names, Score),
+    by = c("name" = "names")
+  ) %>%
+  mutate(position = ifelse(!is.na(Score), Score, position)) %>%  # only replace where 
+  # Score is available
+  select(-Score)  # clean up
+
+# estimates
+reg1wcs <- summary(lm(position ~ wclass, data=mpsconstits))
+reg1cs <- summary(lm(position ~ careerist, data=mpsconstits))
+
+# creating dataset for plotting
+ests <- c(reg1cs$coef[2], reg1wcs$coef[2])
+se <- c(reg1cs$coef[4],reg1wcs$coef[4])
+names <- c("Careerist","Working-Class")
+relationships <- as.data.frame(cbind(names,ests,se))
+relationships$names <- as.character(relationships$names)
+relationships$se <- as.numeric(as.character(relationships$se))
+relationships$ests <- as.numeric(as.character(relationships$ests))
+relationships$lower <- relationships$ests - (relationships$se*1.96)
+relationships$upper <- relationships$ests + (relationships$se*1.96)
+
+relationships$index <- c(1:2)
+my_est.relationships <- (ggplot(relationships, aes(y=index, x=ests)) + 
+  geom_errorbarh(aes(xmin=lower, xmax=upper), height=.1, col="darkred") +
+  geom_point(aes(y=index, x=ests), size=2, col="darkred", shape=21, fill="darkred") +
+  geom_text(aes(label=round(ests, 2)), hjust=0.5, vjust=-1, size=4) +
+  geom_vline(aes(xintercept=0)) +
+  scale_y_discrete(name="", limits=c(relationships$names)) +
+  xlab("My Estimated Difference") +
+  scale_x_continuous(limits = c(-0.7, 0.7)) +
+  theme(plot.title = element_text(size=11, colour="black", face="bold")) +
+  theme(axis.text.y = element_blank()) +
+  theme(axis.ticks.y = element_blank()) +
+  theme(axis.text.x = element_text(size=9, colour="black")) +
+  theme(axis.title = element_text(size=10)))
+
+
+
+grid.arrange(est.relationships + geom_text(aes(label = round(ests, 2)), hjust = 0.5, 
+                                           vjust = -1, size = 4), 
+             my_est.relationships, ncol = 2, widths = c(1.3, 1))
+
+```
+
+```{r fig8, fig.cap="Side-by-side Figure 8. Change in mean position over time, careerist and working-class MPs who appear in both periods."}
+#########################################################################################
+
+### Figure 8: over-time chart for MPs appearing twice ### 
+
+# creating dataset of MPs that are in both periods
+name_counts <- table(my_results$names)
+repeated_names <- names(name_counts[name_counts == 2])
+filtered <- subset(my_results, names %in% repeated_names)
+
+over_time <- filtered %>%
+  select(names, firstperiod, Score) %>%
+  pivot_wider(names_from = firstperiod, values_from = Score, names_prefix = "Score_") %>%
+  rename(Score_second = Score_0, Score_first = Score_1)
+
+# merging 'careerist' and 'wclass' from ptwice_reg into over_time
+over_time <- merge(
+  over_time,
+  ptwice_reg[, c("names", "careerist", "wclass")],
+  by = "names",
+  all.x = TRUE
+)
+
+# using same method as O'Grady
+Means <- c(mean(over_time$Score_first[which(over_time$careerist==1 )]),
+           mean(over_time$Score_second[which(over_time$careerist==1 )]),
+           mean(over_time$Score_first[which(over_time$wclass==1 )]),
+           mean(over_time$Score_second[which(over_time$wclass==1 )]))
+
+Uppers <- c(Upper(over_time$Score_first[which(over_time$careerist==1 )]),
+            Upper(over_time$Score_second[which(over_time$careerist==1 )]),
+            Upper(over_time$Score_first[which(over_time$wclass==1 )]),
+            Upper(over_time$Score_second[which(over_time$wclass==1 )]))
+
+Lowers <- c(Lower(over_time$Score_first[which(over_time$careerist==1 )]),
+            Lower(over_time$Score_second[which(over_time$careerist==1 )]),
+            Lower(over_time$Score_first[which(over_time$wclass==1 )]),
+            Lower(over_time$Score_second[which(over_time$wclass==1 )]))
+
+Period <- rep(c("1987-1994","1994-2007"),2)
+name <- c("b","b","a","a")
+effects <- data.frame(Means,Uppers,Lowers,Period,name)
+
+my_fig8chart <- ggplot(data = effects, aes(x = name, y = Means, ymin = Lowers, 
+                                       ymax = Uppers, colour = Period)) +
+  geom_point(position = position_dodge(width = 0),size=2) +
+  geom_text(aes(label=round(Means, 2)), hjust=0.5, vjust=-1, size=4) +
+  geom_errorbar(position = position_dodge(width = 0), width = 0.05) +
+  coord_flip() + 
+  scale_colour_manual(values = c("darkgreen", "darkorange")) +
+  geom_hline(aes(yintercept=0),size=0.1) +
+  theme(axis.text.x = element_text(size = 11,colour="black",hjust=0)) +
+  theme(axis.text.y = element_blank()) +
+  theme(axis.ticks.y = element_blank()) +
+  theme(axis.title=element_text(size=11)) +
+  labs(y = "My Estimated Position") +
+  labs(x = "") +
+  scale_x_discrete(labels=c("Working-Class",
+                            "Careerist"))
+
+grid.arrange(fig8chart + geom_text(aes(label=round(Means, 2) ), hjust=0.5, vjust=-1,
+                                   size=4) + theme(legend.position = "none"), 
+             my_fig8chart, ncol = 2, widths = c(1, 1.05))
+
+```
+
+```{r fig9, fig.cap="Side-by-side Figure 9. Change in mean position over time, all occupational groups."}
+#########################################################################################
+
+### Figure 9: over-time chart for MPs appearing twice ### 
+
+# Load data for 8794 (first period)
+mps8794 <- load("replication_materials/MPS8794all_CPS.Rda")
+
+# need to update MPS8794_all with first period scores taken from my_results where 
+# firstperiod == 1 
+
+# creating a new dataset for first period
+first <- subset(my_results, firstperiod == 1) %>% rename("name" = "names")
+
+MPS8794_all_new <- merge(
+  mps8794_all,
+  first[, c("name", "Score")],
+  by = "name",
+  all.x = TRUE) %>%
+  filter(!is.na(Score))
+
+# some of the scores didn't transfer properly (David Hinchcliffe, Gerry Bermingham,  
+#Nick Brown, Tommy Graham, Tommy McAvoy). This is likely due to invisible characters 
+#that I have not been able to detect. Since there are only 5, I will simply remove them.
+
+Means <- c(mean(MPS8794_all_new$Score[which(MPS8794_all_new$careerist==1)]),
+           mean(mpsconstits$position[which(mpsconstits$careerist==1)]), 
+           mean(MPS8794_all_new$Score[which(MPS8794_all_new$finance_bus==1)]), 
+           mean(mpsconstits$position[which(mpsconstits$finance_bus==1)]), 
+           mean(MPS8794_all_new$Score[which(MPS8794_all_new$prof==1)]), 
+           mean(mpsconstits$position[which(mpsconstits$prof==1)]),
+           mean(MPS8794_all_new$Score[which(MPS8794_all_new$public_vol==1)]),
+           mean(mpsconstits$position[which(mpsconstits$public_vol==1)]),
+           mean(MPS8794_all_new$Score[which(MPS8794_all_new$wclass==1)]),
+           mean(mpsconstits$position[which(mpsconstits$wclass==1)]))
+
+Uppers <- c(Upper(MPS8794_all_new$Score[which(MPS8794_all_new$careerist==1)]),
+            Upper(mpsconstits$position[which(mpsconstits$careerist==1)]),
+            Upper(MPS8794_all_new$Score[which(MPS8794_all_new$finance_bus==1)]),
+            Upper(mpsconstits$position[which(mpsconstits$finance_bus==1)]),
+            Upper(MPS8794_all_new$Score[which(MPS8794_all_new$prof==1)]),
+            Upper(mpsconstits$position[which(mpsconstits$prof==1)]),
+            Upper(MPS8794_all_new$Score[which(MPS8794_all_new$public_vol==1)]),
+            Upper(mpsconstits$position[which(mpsconstits$public_vol==1)]),
+            Upper(MPS8794_all_new$Score[which(MPS8794_all_new$wclass==1)]),
+            Upper(mpsconstits$position[which(mpsconstits$wclass==1)]))
+
+Lowers <- c(Lower(MPS8794_all_new$Score[which(MPS8794_all_new$careerist==1)]),
+            Lower(mpsconstits$position[which(mpsconstits$careerist==1)]),
+            Lower(MPS8794_all_new$Score[which(MPS8794_all_new$finance_bus==1)]),
+            Lower(mpsconstits$position[which(mpsconstits$finance_bus==1)]),
+            Lower(MPS8794_all_new$Score[which(MPS8794_all_new$prof==1)]),
+            Lower(mpsconstits$position[which(mpsconstits$prof==1)]),
+            Lower(MPS8794_all_new$Score[which(MPS8794_all_new$public_vol==1)]),
+            Lower(mpsconstits$position[which(mpsconstits$public_vol==1)]),
+            Lower(MPS8794_all_new$Score[which(MPS8794_all_new$wclass==1)]),
+            Lower(mpsconstits$position[which(mpsconstits$wclass==1)]))
+
+Period <- rep(c("1987-1994","1994-2007"),5)
+name <- c("e","e","d","d","c","c","b","b","a","a")
+effects <- data.frame(Means,Uppers,Lowers,Period,name)
+
+my_fig9chart <- ggplot(data = effects, aes(x = name, y = Means, ymin = Lowers, 
+                                           ymax = Uppers, colour = Period)) +
+  geom_point(position = position_dodge(width = 0),size=2) + 
+  geom_text(aes(label=round(Means, 2)), hjust=0.5, vjust=-1, size=4) +
+  geom_errorbar(position = position_dodge(width = 0), width = 0.1) +
+  coord_flip() +
+  scale_x_discrete(name="") +
+  scale_colour_manual(values = c("darkgreen", "darkorange")) +
+  geom_hline(aes(yintercept=0),size=0.1) +
+  theme(axis.text.x = element_text(size = 11,colour="black",hjust=0)) +
+  theme(axis.text.y = element_blank()) +
+  theme(axis.ticks.y = element_blank()) +
+  theme(axis.title=element_text(size=11)) +
+  labs(y = "My Estimated Position") +
+  labs(x = "") +
+  scale_x_discrete(labels=c("Working-Class",
+                            "Public & Voluntary\n Sectors",
+                            "Professional",
+                            "Private Sector",
+                            "Careerist"))
+
+grid.arrange(fig9chart + geom_text(aes(label=round(Means, 2) ), hjust=0.5, vjust=-1,
+                                   size=4) + theme(legend.position = "none"), 
+             my_fig9chart, ncol = 2, widths = c(1, 1.05))
+
+```
+
+```{r new_reg_cols, include=FALSE}
+#########################################################################################
+
+### Table 1, Regression Results ###
+
+# fitting new models using my results
+new_reg_col1 <- lm(position ~ wclass + careerist + dob + sex + uni + black, 
+                   data=mpsconstits)
+new_reg_col2 <- lm(position ~ wclass + careerist + bens + dob +sex + uni + black, 
+               data=mpsconstits)
+new_reg_col3 <- lm(position ~ wclass + careerist + bens + maj + dob +sex + uni + 
+                 black, data=mpsconstits)
+
+```
+
+```{r regression-comparison-col3, results='asis'}
+### Regression comparison for column 3 ###
+
+stargazer(reg_col3, new_reg_col3,
+          type = "latex",  
+          header = FALSE,
+          title = "Side-by-side Regression Results for MPs’ Rhetorical Positions",
+          dep.var.labels = "Position",
+          covariate.labels = c("Working-class", "Careerist", "Year of birth", "Female", 
+                               "University-educated", "Black", 
+                               "Constituency benefit usage (%)", 
+                               "Electoral majority (%)"),
+          omit.stat = c("f", "ser"),
+          digits = 3,
+          star.cutoffs = c(0.1, 0.05, 0.01)
+)
+```
+
+\clearpage
+
+# Bibliography
+
+Benoit, Kenneth, et al. *“Quanteda: Quantitative Analysis of Textual Data.”*\
+*R-Packages*, 1 Mar. 2022, [cran.r-project.org/web/packages/quanteda/index.html](https://cran.r-project.org/web/packages/quanteda/index.html).
+
+Benoit K, Watanabe K, Wang H, Nulty P, Obeng A, Müller S, Matsuo A (2018). “quanteda: An R package for the quantitative analysis of textual data.” *Journal of Open Source Software*, *3*(30), 774. <doi:10.21105/joss.00774> <https://doi.org/10.21105/joss.00774>, <https://quanteda.io>.
+
+*“LSE GV330 - Data Science Applications to Politics Research.”*\
+*GitHub*, 4 Apr. 2025, [github.com/GV330](https://github.com/GV330). Accessed 2025.
+
+O’Grady, Tom. *“Careerists versus Coal-Miners: Welfare Reforms and the Substantive Representation of Social Groups in the British Labour Party.”*\
+*Comparative Political Studies*, vol. 52, no. 4, 2019.
+
+---. *“Replication Materials CPS.”*\
+*Dropbox.com*, [dropbox.com/scl/fi/rns4zbg6494zlox07i2c8/Replication-Materials-CPS.zip](https://www.dropbox.com/scl/fi/rns4zbg6494zlox07i2c8/Replication-Materials-CPS.zip?rlkey=fom3jupmr2c8iovbtekc6pv4d&e=2&dl=0). Accessed 2025.
+
+---. *Supplementary Information for “Careerists versus Coal-Miners: Changes in MPs Backgrounds and the Politics of Welfare Reform.”* 16 Apr. 2018.
+
+*“Powerful New Tools for Text Analysis.”*\
+*London School of Economics and Political Science*, LSE, 2025,\
+[lse.ac.uk/Research/research-impact-case-studies/2021/powerful-new-tools-for-text-analysis](https://www.lse.ac.uk/Research/research-impact-case-studies/2021/powerful-new-tools-for-text-analysis).\
+Accessed 1 May 2025.
+
+*“Quantitative Analysis of Textual Data.”* *Quanteda.io*, [quanteda.io](https://quanteda.io/).
+
+\clearpage
+
+# Appendix 1
+
+**Additions to Part 3: Potential Improvements**
+
+Some of O'Grady's samples are very small to support his claims. For example, there is data for only 4 MPs from the private sector subgroup of the “middle” MPs. O’Grady claims confirmation of his hypothesis based on this tiny sample; further research should be conducted specifically into these sub-groups if substantive claims are to be made in my opinion.
+
+The code for Figure 10 (Rates of rebellion by type of MP in key votes on welfare reform, 1997-1999) lacks transparency and is insufficient for replication because it hardcodes statistical values directly into the plotting functions without showing how they were derived from underlying data. This prevents others from verifying the results or assessing the validity of the analysis. To improve the code, O'Grady should have included data loading and processing steps that clearly demonstrate how the plotted proportions were calculated from raw data, ensuring transparency and reproducibility.
+
+In addition, O’Grady stores all his data in the published replication materials as Rda files. There are advantages to this, including compact storage and fast loading, however, these files are not human-readable due to their binary format and are not easy for other analysts who use Python, Stata, Excel, or other text editors since they are only readable inside R (meaning they are not transparent for replication unless R scripts are also shared). Journals increasingly require open, transparent replication, so for the sake of this, saving data in csv (comma separated value) format is far preferable. This file type works cross-platform and is universally readable (R, Python, Stata, Excel, Google Sheets, etc.). This allows anyone to check numbers without needing R, making the analysis more open, verifiable, and interpretable.
+
+\vspace{5cm}
+
+# Appendix 2
+
+**Regression comparison results between O'Grady's method and my method using quanteda.**
+
+The first column in each table shows O'Grady's original results and the second column shows my results.
+
+```{r regression-comparison-col1, results='asis'}
+### Regression comparison for column 1 ###
+
+stargazer(reg_col1, new_reg_col1,
+          type = "latex",  
+          header = FALSE,
+          title = "Side-by-side Regression Results for MPs’ Rhetorical Positions",
+          dep.var.labels = "Position",
+          covariate.labels = c("Working-class", "Careerist", "Year of birth", "Female", 
+                               "University-educated", "Black", 
+                               "Constituency benefit usage (%)", 
+                               "Electoral majority (%)"),
+          omit.stat = c("f", "ser"),
+          digits = 3,
+          star.cutoffs = c(0.1, 0.05, 0.01)
+)
+```
+
+```{r regression-comparison-col2, results='asis'}
+### Regression comparison for column 2 ###
+
+stargazer(reg_col2, new_reg_col2,
+          type = "latex", 
+          header = FALSE,
+          title = "Side-by-side Regression Results for MPs’ Rhetorical Positions",
+          dep.var.labels = "Position",
+          covariate.labels = c("Working-class", "Careerist", "Year of birth", "Female", 
+                               "University-educated", "Black", 
+                               "Constituency benefit usage (%)", 
+                               "Electoral majority (%)"),
+          omit.stat = c("f", "ser"),
+          digits = 3,
+          star.cutoffs = c(0.1, 0.05, 0.01)
+)
+```
+
+\clearpage
+
+# Code Appendix
+
+The headers used throughout the code indicate which of O'Grady's plots is being replicated to allow easier cross-referencing.
+
+```{r ref.label = knitr::all_labels(), echo=TRUE, eval=FALSE}
+
+```
