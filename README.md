@@ -1,4 +1,4 @@
-# undergraduate-projects
+# Undergraduate Projects
 Work completed during BSc Politics and Data Science.
 
 - DS105 Data for Data Scientists (72%)
