@@ -1,0 +1,587 @@
+---
+title: "ST205 Coursework"
+output: html
+self-contained: true
+toc: true
+---
+
+### Authors
+
+The candidate numbers of our group are as follows:
+
+83751, 34144, 32246, 30085
+
+## Introduction
+
+We have used coding in order to complete the exercises in this coursework, as we feel that this is our strength as a group. We have chosen to submit the project in this format as this is the best way to display our methods.
+
+At the end of the project under [Final answers](#final-answers) you will find a table containing all of our answers for estimated values, standard errors and confidence intervals. These values are also displayed in their respective question sections along with written/other
+
+## Part a)
+
+Loading the required library: We will use the dplyr library, designed to facilitate data manipulation and analysis.
+
+```{r message = FALSE}
+library(dplyr)
+```
+
+Reading the csv file into a dataframe:
+
+```{r}
+df <- read.csv("C:/Users/User/Documents/ST205/collegedataset.csv")
+```
+
+Generating 20 random numbers between 1 and the last row on the dataset:
+
+```{r}
+set.seed(123)  # Setting seed for reproducibility
+SRS_random_numbers <- sample(1:nrow(df), 20, replace = FALSE) 
+# replace = FALSE because we don't want to get the same number twice
+```
+
+Here are the random numbers that we generated:
+
+```{r}
+print(SRS_random_numbers)
+```
+
+Here are the selected colleges:
+
+```{r}
+print(df$Institution[SRS_random_numbers])
+```
+
+Creating a dataframe to include only the selected Institutions:
+
+```{r}
+SRS_df <- df[SRS_random_numbers, ]
+```
+
+## Part b)
+
+### i)
+
+#### Means
+
+We will use the formula:
+
+![](ugds_black_mean.png){fig-align="center" width="193"}
+
+Where *n* = 20, as this is our sample size.
+
+```{r}
+tuitionfee_in_mean <- sum(SRS_df$tuitionfee_in)/20
+print(tuitionfee_in_mean)
+```
+
+```{r}
+tuitionfee_out_mean <- sum(SRS_df$tuitionfee_out)/20
+print(tuitionfee_out_mean)
+```
+
+#### Standard errors
+
+The formula for the variance of the sample mean is:
+
+![](variance%20of%20sample%20mean.png){fig-align="center" width="182"}
+
+Where:
+
+![](sample%20variance.png){fig-align="center" width="230"}
+
+is the sample variance, and *f* = *n*/*N*.
+
+```{r}
+sample_var_tuitionfee_in <- 1/(20-1)*sum((SRS_df$tuitionfee_in - tuitionfee_in_mean)^2)
+print(sample_var_tuitionfee_in)
+```
+
+```{r}
+sample_var_tuitionfee_out <- 1/(20-1)*sum((SRS_df$tuitionfee_out - tuitionfee_out_mean)^2)
+print(sample_var_tuitionfee_out)
+```
+
+We can now use these values to calculate the variances of the estimated means of tuitionfee_in and tuitionfee_out:
+
+```{r}
+var_tuitionfee_in_est <- sample_var_tuitionfee_in*(1-20/1372)/20
+print(var_tuitionfee_in_est)
+```
+
+```{r}
+var_tuitionfee_out_est <- sample_var_tuitionfee_out*(1-20/1372)/20
+print(var_tuitionfee_out_est)
+```
+
+We can find the respective standard errors by taking the square root of the variances:
+
+```{r}
+SE_tuitionfee_in_est <- var_tuitionfee_in_est^(1/2)
+print(SE_tuitionfee_in_est)
+```
+
+```{r}
+SE_tuitionfee_out_est <- var_tuitionfee_out_est^(1/2)
+print(SE_tuitionfee_out_est)
+```
+
+#### Hypothesis test
+
+Let x = tuitionfee_in and y = tuitionfee_out.
+
+We will test the hypotheses:
+
+![](hypotheses.png){fig-align="center" width="431" height="52"}
+
+Note that:
+
+![](distribution.png){fig-align="center" width="227"}
+
+Under the null hypothesis, we have:
+
+![](under_null.png){fig-align="center" width="331"}
+
+At the 95% significance level, we reject the null hypothesis if:
+
+![](reject_if.png){fig-align="center" width="219"}
+
+We have:
+
+```{r}
+t <- ((20+20-2)/(1/20+1/20))^(1/2)*
+  ((tuitionfee_in_mean - tuitionfee_out_mean)/
+     ((20-1)*var_tuitionfee_in_est + (20-1)*var_tuitionfee_out_est))
+print(t)
+```
+
+#### Interpretation
+
+The modulus of our t value is 0.000146, which is far less than 1.96. Therefore, we do not reject the null hypothesis and conclude that there is no evidence to suggest a significant difference between the in-state and out-state tuition and fees across all colleges in the United States.
+
+### ii)
+
+#### Proportion
+
+To estimate the proportion of Black/African American students across all colleges in the US, we will use the same formula as before:
+
+![](ugds_black_mean.png){fig-align="center" width="206"}
+
+```{r}
+ugds_black_mean <- mean(SRS_df$ugds_black)
+print(ugds_black_mean)
+```
+
+#### Standard error
+
+The formula for the variance of the sample mean is:
+
+![](variance%20of%20sample%20mean.png){fig-align="center" width="182"}
+
+Where:
+
+![](sample%20variance.png){fig-align="center" width="230"}
+
+is the sample variance, and *f* = *n*/*N*.
+
+```{r}
+SRS_var_ugds_black <- (1/(20-1))*sum((SRS_df$ugds_black-ugds_black_mean)^2)
+print(SRS_var_ugds_black)
+```
+
+The variance of the sample mean can now be calculated:
+
+```{r}
+var_ugds_black_mean <- SRS_var_ugds_black*(1-20/1372)/20
+print(var_ugds_black_mean)
+```
+
+The standard error is the square root of this variance:
+
+```{r}
+SE_ugds_black <- var_ugds_black_mean^(1/2)
+print(SE_ugds_black)
+```
+
+#### Confidence interval
+
+A 95% confidence interval for the proportion of Black/African American undergraduate students across all colleges is given by:
+
+![](sample_mean_confidence.png){fig-align="center" width="214"}
+
+```{r}
+SRS_upper <- ugds_black_mean + 1.96*SE_ugds_black
+print(SRS_upper)
+```
+
+```{r}
+SRS_lower <- ugds_black_mean - 1.96*SE_ugds_black
+print(SRS_lower)
+```
+
+So, the 95% confidence interval for the proportion of Black/African American students across all colleges in the US is (0.0921, 0.3156).
+
+## Part c)
+
+### Stratified sampling
+
+We would ideally use stratified sampling for data where we observe heterogeneity between strata and homogeneity within strata. We would chose our strata based on the variable of interest. For instance, if our research question was 'Are universities with more gender diversity more expensive?', we would divide our strata by proportion of women (e.g. strata would be \[0 - 0.2\] \[0.2-0.4\] \[0.4-0.6\] \[0.6-0.8\] and \[0.8-1\]). Additionally, the stratification factor should be more evenly distributed rather than following, say, a normal distribution. The proportion of women across universities seems to be normally distributed, hence why we have not used this as our stratification factor for part d).
+
+To determine the number of elements to be selected from each stratum, we could use proportional allocation, Neyman allocation, equal allocation or cost allocation:
+
+-   **Proportional allocation**: Best for representation. The number of elements chosen are proportional to the size of the stratum in the overall population. Insert formula from lecture/class
+
+-   **Neyman allocation**: Used to maximise precision. More elements are selected from strata with higher variance to reduce the sensitivity of the data. It can only be calculated if we know the variance in each stratum.
+
+-   **Equal allocation**: Select the same number of elements from each stratum. We would choose 4 universities through SRS from each stratum.
+
+-   **Cost allocation**: If the cost of surveying each stratum is different. Select the most cost effective strata according to budget allocation.
+
+### Cluster sampling
+
+We would use cluster sampling for data where we observe homogeneity between groups and heterogeneity within groups. In the context of this dataset, we would probably perform two-stage cluster sampling; grouping institutions into clusters (e.g. geographically, based on state or region), then randomly selecting 5 clusters followed by 4 institutions from each cluster to make a sample of 20.
+
+### Pros and cons
+
++------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|            | Pros                                                                                                                                                                                                                                                                                                                                                           | Cons                                                                                                                                                                                                                                                                                         |
++============+================================================================================================================================================================================================================================================================================================================================================================+==============================================================================================================================================================================================================================================================================================+
+| Stratified | Increased precision. The variance of the resulting mean would be lower, leading to more confidence over our estimate due to the division of our population into homogeneous groups.                                                                                                                                                                            | In this sample, we do not observe much potential homogeneity within the groups. Especially considering the homogeneity within each stratum differs according to each variable. We would have to know the statistic of interest before choosing our sample.                                   |
+|            |                                                                                                                                                                                                                                                                                                                                                                |                                                                                                                                                                                                                                                                                              |
+|            |                                                                                                                                                                                                                                                                                                                                                                | Stratified sampling can be inconvenient and/or expensive, given that members of the same strata could be spread out over a large physical area. This issue does not apply to this project, as this is only relevant during data collection, whereas we have been provided with all the data. |
++------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Cluster    | Usually, cluster sampling increases efficiency, especially when the population of interest is spread over a large area physically, as it can reduce the costs and the time associated with travel and data collection. In this sense, it is often more convenient and, in the case of large-scale studies, more feasible than other forms of sampling as well. | However, since we are dealing with data that has already been collected, cluster sampling does not offer any benefits to us with regards to this project.                                                                                                                                    |
+|            |                                                                                                                                                                                                                                                                                                                                                                |                                                                                                                                                                                                                                                                                              |
+|            |                                                                                                                                                                                                                                                                                                                                                                | Some of the other disadvantages of cluster sampling are as follows:                                                                                                                                                                                                                          |
+|            |                                                                                                                                                                                                                                                                                                                                                                |                                                                                                                                                                                                                                                                                              |
+|            |                                                                                                                                                                                                                                                                                                                                                                | -   Reduced precision because of the variability within clusters.                                                                                                                                                                                                                            |
+|            |                                                                                                                                                                                                                                                                                                                                                                |                                                                                                                                                                                                                                                                                              |
+|            |                                                                                                                                                                                                                                                                                                                                                                | -   Intra-cluster homogeneity: the sample may not be proportionally representative of the population which can lead to biased results.                                                                                                                                                       |
+|            |                                                                                                                                                                                                                                                                                                                                                                |                                                                                                                                                                                                                                                                                              |
+|            |                                                                                                                                                                                                                                                                                                                                                                | -   If there is a significant variation between clusters, there is a risk of introducing bias into the sample.                                                                                                                                                                               |
++------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+## Part d)
+
+We are going to stratify our sample based on region, using Neyman allocation. We believe that geographical stratification factors will provide the most homogeneity of tuition fees within strata. There are too many states for us to be able to select a sample of only 20 if we were to stratify by state, so we have chosen to stratify by region. We have chosen to use Neyman allocation as this will account for the variability within regions.
+
+First, we will find the number of institutions in each region:
+
+```{r}
+region_tally <- df %>%
+  count(region)
+```
+
+```{r}
+region_tally %>% knitr::kable()
+```
+
+Then, we will calculate the sample size for each stratum, using the formula:
+
+![](stratum%20size%20neyman.png){fig-align="center" width="215"}
+
+In order to do this, we need to calculate the standard deviation of tuitionfee_in within each stratum. We can do this using the formula:
+
+![](sample_var_stratum_h.png){fig-align="center" width="235"}
+
+Now, we will create a dataframe which summarises the data to tell us the sample size needed for each strata (region) using the above formula. We have also calculated the mean and standard error for each statum.
+
+```{r}
+STS_df <- df %>%
+  group_by(region) %>%
+  summarise(
+    n_institutions = n(),
+    mean = mean(tuitionfee_in),
+    sd = sd(tuitionfee_in)) %>% 
+  mutate(strata_size = 20 * (n_institutions * sd / sum(n_institutions * sd))) %>%
+  mutate(strata_n = round(strata_size))
+```
+
+```{r}
+STS_df %>% knitr::kable()
+```
+
+So, we have found that, under Neyman allocation, we will need to select 2 units from region 1, 4 from region 2, 3 from region 3, 2 from region 4, 5 from region 5, 1 each from regions 6 and 7 and 2 from region 8. We will select these units using simple random sampling. The following code groups the population data in terms of region, then randomly selects the correct sample size from each region.
+
+```{r}
+set.seed(234) # for reproducibility again
+
+# joining the two dataframes based on the "region" column
+merged_df <- df %>%
+  inner_join(STS_df, by = "region")
+
+# sampling strata_n units from each region
+stratified_sample <- merged_df %>%
+  group_by(region) %>%
+  group_modify(~ sample_n(.x, size = first(.x$strata_n), replace = FALSE))
+```
+
+```{r}
+stratified_sample %>%
+  select(region, Institution) %>%
+  knitr::kable()
+```
+
+As you can see in the table above, we have selected the correct number of intsitutions for each region.
+
+Here are the selected institutions under stratified sampling with Neyman allocation:
+
+```{r}
+print(stratified_sample$Institution)
+```
+
+## Part e)
+
+To find an estimate for the mean in-state tuition fees for all intitutions in the United States, we can take the mean of tuitionfee_in for our stratified sample, using the same formula that we used for simple random sampling in part b)i).
+
+```{r}
+mean_STS_tuitionfee_in <- mean(stratified_sample$tuitionfee_in)
+print(mean_STS_tuitionfee_in)
+```
+
+#### Standard error
+
+We can compute the variance of our estimated mean tuitionfee_in using the formula:
+
+![](stratified_sampling_variance.png){fig-align="center" width="372"}
+
+```{r}
+var_STS_mean <- (1/(1372^2))*
+  sum((STS_df$n_institutions^2)*
+        (1-STS_df$strata_n/STS_df$n_institutions)*
+        ((STS_df$sd^2)/STS_df$strata_n))
+print(var_STS_mean)
+```
+
+We then square root this value to get the standard error:
+
+```{r}
+STS_SE <- var_STS_mean^(1/2)
+print(STS_SE)
+```
+
+#### Comparing with b)i)
+
+The standard error for the estimate of the mean tuitionfee_in for part b)i) was 3312.82. This is higher than the standard error of 3176.85 given by the stratified sample. This is likely due to the fact that we used Neyman allocation to obtain our stratified sample, which accounts for the variability within strata (regions) leading to increased precision.
+
+## Part f)
+
+### Estimated ratio
+
+Using the sample selected in part a) using simple random sampling, we wish to estimate the ratio:
+
+![](ratio_formula.png){fig-align="center" width="83"}
+
+We can do this using the formula for the *ratio estimator*:
+
+![](ratio_estimator.png){fig-align="center" width="109"}
+
+The code below divides the sum of tuitionfee_out by the sum of tuitionfee_in for the sample we selected under SRS in part a) in order to find an estimate for the ratio of in-state to out-of-state tuition and fees in all colleges in the US. In this scenario, y = tuitionfee_in and x = tuitionfee_out.
+
+```{r}
+in_out_est_ratio <- sum(SRS_df$tuitionfee_in) / sum(SRS_df$tuitionfee_out)
+print(in_out_est_ratio)
+```
+
+### Standard error
+
+We can find the variance of the ratio estimator using the following formula:
+
+![](ratio_estimator_variance.png){fig-align="center" width="407"}
+
+Where *f* is *n*/*N*.
+
+```{r}
+var_ratio <- ((1-20/1372)/
+                (20*(mean(SRS_df$tuitionfee_out))^2))*
+  (1/(20-1))*sum((SRS_df$tuitionfee_in-in_out_est_ratio*SRS_df$tuitionfee_out)^2)
+print(var_ratio)
+```
+
+We then square root this variance to find the standard error:
+
+```{r}
+SE_ratio <- var_ratio^(1/2)
+print(SE_ratio)
+```
+
+### 95% confidence interval
+
+A 95% confidence interval for the ratio is given by:
+
+![](ratio_confidence_interval.png){fig-align="center" width="209"}
+
+```{r}
+upper <- in_out_est_ratio + 1.96*SE_ratio
+print(upper)
+```
+
+```{r}
+lower <- in_out_est_ratio - 1.96*SE_ratio
+print(lower)
+```
+
+So the 95% confidence interval for B (the ratio of in-state to out-of-state tuition and fees in all colleges in the US) is (0.8488, 0.9949).
+
+## Part g)
+
+The first step in taking a systematic sample is to reorder the sampling frame in a way that makes sense. We want to select a representative sample based on average faculty salary. Therefore, we will reorder the datframe based on this variable, in descending order, so that our sample consists of salaries spanning as close to the full range as possible. The risk of using systematic sampling without reordering the sampling frame is the potential introduction of bias into the sample, particularly if there is an underlying pattern or structure in the data that aligns with the sampling interval.
+
+```{r}
+df_reordered <- arrange(df, desc(avgfacsal))
+```
+
+We have noticed that there is a unit at the end of our data frame that has a value of -99 for avgfacsal. It is clear that data NA points have been coded in this way, so we will remove this unit from our sampling frame before we select our sample. This is done by the code below:
+
+```{r}
+df_reordered <- df_reordered[df_reordered$avgfacsal != -99, ]
+```
+
+It is important to note that our population size has now gone down to 1371.
+
+Next we have to compute our step. To obtain a sample size of 20 from a population of 1371, our step will be:
+
+```{r}
+step <- 1371/20
+print(step)
+```
+
+Since this is not an integer, we will round it up to the next integer:
+
+```{r}
+k <- ceiling(step)
+print(k)
+```
+
+Next, we randomly select a random number (*R*) between 1 and *k*.
+
+```{r}
+set.seed(345) # for reproducability again
+R <- sample(1:k, 1)
+print(R)
+```
+
+Then, we select our units:
+
+```{r}
+units <- seq(R, 1371, by = k)
+print(units)
+```
+
+Here are the selected colleges under systematic sampling:
+
+```{r}
+print(df_reordered$Institution[units])
+```
+
+```{r}
+SYS_df <- df_reordered[units, ]
+```
+
+## Part h)
+
+To calculate an estimate for the average faculty salary per month across all colleges in the United States, we use the same formula we have used for SRS:
+
+![](ugds_black_mean.png){fig-align="center" width="179"}
+
+```{r}
+est_mean_salary <- mean(SYS_df$avgfacsal)
+print(est_mean_salary)
+```
+
+### Standard error
+
+We will use the same formula we used for SRS to calculate the standard error of this estimate:
+
+![](variance%20of%20sample%20mean.png){fig-align="center" width="189"}
+
+and:
+
+![](sample%20variance.png){fig-align="center" width="208"}
+
+```{r}
+sample_var_salary <- (1/(20-1))*sum((SYS_df$avgfacsal-mean(SYS_df$avgfacsal))^2)
+print(sample_var_salary)
+```
+
+```{r}
+var_est_mean_salary <- sample_var_salary*(1-20/1372)/20
+print(var_est_mean_salary)
+```
+
+So the standard error of our estimate of the mean salary is:
+
+```{r}
+SE_est_mean_salary <- var_est_mean_salary^(1/2)
+print(SE_est_mean_salary)
+```
+
+## Part i)
+
+To compare simple random sampling and stratified sampling, we can compare the standard errors of our estimates, since we were estimating the same variable in both of these cases (tuitionfee_in). The standard error for the estimate of the mean tuitionfee_in under simple random sampling was 3312.82, whereas the standard error for the estimate obtained via stratified sampling was 3176.85. This is an example of how stratified sampling can be an effective method to increase precision. In addition, we used Neyman allocation to obtain our stratified sample, which accounts for the variability within strata leading to further increased precision.
+
+We can also compare the biases of these two estimates, given that we have access to the full population data:
+
+```{r}
+SRS_bias <- mean(df$tuitionfee_in) - tuitionfee_in_mean
+print(SRS_bias)
+```
+
+```{r}
+STS_bias <- mean(df$tuitionfee_in) - mean_STS_tuitionfee_in
+print(STS_bias)
+```
+
+The estimate via stratified sampling gave a smaller bias than SRS. This shows that, in this case, stratified sampling is not only more precise than SRS, but also more accurate.
+
+Since we estimated a different variable using systematic sampling (avgfacsal), we cannot compare the standard error obtained from this estimate with the others. One thing that we can do is compare the mean absolute percentage error (MAPE). The lower the MAPE score, the more accurate the estimate. This can be done using the formula:
+
+![](MAPE.png){fig-align="center" width="305"}
+
+```{r}
+SRS_mape <- 100 * SRS_bias/mean(df$tuitionfee_in)
+print(SRS_mape)
+```
+
+```{r}
+STS_mape <- 100 * STS_bias/mean(df$tuitionfee_in)
+print(STS_mape)
+```
+
+```{r}
+SYS_mape <- 100 * (mean(df$avgfacsal) - est_mean_salary)/mean(df$avgfacsal)
+print(SYS_mape)
+```
+
+As expected, the stratified sample has a lower MAPE score (-7.5%) than the random sample (-18.0%). The systematic sample has an extremely low MAPE score of -1.3%. This is an indication that our sample was particularly representative, which could be due how we reordered our sampling frame.
+
++------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Sampling method        | Pros                                                                                                                                                                                                                                            | Cons                                                                                                                                                                      |
++========================+=================================================================================================================================================================================================================================================+===========================================================================================================================================================================+
+| Simple random sampling | SRS was the most convenient sampling method for us, as it required the fewest calculations.                                                                                                                                                     | SRS was the least precise sampling method, giving the highest variance and bias. This sampling method has the highest risk of not being representative of the population. |
++------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Systematic sampling    | This sampling method provided even coverage of the population due to reordering the dataframe and selecting sample elements at equal intervals. This was also a fairly easy and convenient method.                                              | Systematic sampling is more time consuming than SRS.                                                                                                                      |
++------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| Stratified sampling    | Stratified sampling can increase precision if the stratification factor relates to the variable of interest and there in homogeneity within strata. In our case, we observed an increase in precision when using this method as opposed to SRS, | This was the most complex sampling method.                                                                                                                                |
+|                        |                                                                                                                                                                                                                                                 |                                                                                                                                                                           |
+|                        |                                                                                                                                                                                                                                                 | Neyman allocation provides the most precision within stratified sampling, however, it can only be used when the population variance of each stratum is known.             |
++------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+In this project, the most accurate estimate was given by systematic sampling. However, in general, we feel that stratified sampling provides more advantages than any other sampling method. We do not feel that any other sampling designs would have been more appropriate.
+
+## Final answers {#final-answers}
+
++-----------+---------------------+-----------------------------------------------------+--------+----------------+---------------------+
+| Question  | Sampling method     | Estimate                                            | Value  | Standard error | Confidence interval |
++===========+=====================+=====================================================+========+================+=====================+
+| Part b)i) | SRS                 | Mean in-state tuition fees                          | 29435  | 3313           | NA                  |
++-----------+---------------------+-----------------------------------------------------+--------+----------------+---------------------+
+|           | SRS                 | Mean out-state tuition fees                         | 31930  | 2572           | NA                  |
++-----------+---------------------+-----------------------------------------------------+--------+----------------+---------------------+
+| ii\)      | SRS                 | Proportion of Black/African American undergraduates | 0.2039 | 0.0570         | (0.0921, 0.3156)    |
++-----------+---------------------+-----------------------------------------------------+--------+----------------+---------------------+
+| Part e)   | Stratified sampling | Mean in-state tuition fees                          | 26807  | 3177           | NA                  |
++-----------+---------------------+-----------------------------------------------------+--------+----------------+---------------------+
+| Part f)   | SRS                 | Ratio of in-state to out-of-state tuition and fees  | 0.9219 | 0.0373         | (0.8488, 0.9949)    |
++-----------+---------------------+-----------------------------------------------------+--------+----------------+---------------------+
+| Part h)   | Systematic sampling | Average faculty salary                              | 8284   | 555            | NA                  |
++-----------+---------------------+-----------------------------------------------------+--------+----------------+---------------------+
